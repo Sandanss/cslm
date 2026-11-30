@@ -63,11 +63,19 @@ public class ExpirationNotificationJob {
             if (secret.getExpirationDate() == null) {
                 continue;
             }
+            Application owningApp = primaryApplication(AssetCategory.SECRET, secret.getId());
             sent += processAsset(rules, "SECRET", AssetCategory.SECRET, secret.getId(), secret.getName(),
-                    secret.getExpirationDate(), secret.getEnvironment().getName(), secret.getOwner(), secret.getTeam(),
-                    secret.getContactEmail());
+                    secret.getExpirationDate(), secret.getEnvironment().getName(),
+                    owningApp == null ? null : owningApp.getOwner(), owningApp == null ? null : owningApp.getTeam(),
+                    owningApp == null ? null : owningApp.getOwnerEmail());
         }
         log.info("Expiration notification job finished: {} email(s) sent", sent);
+    }
+
+    private Application primaryApplication(AssetCategory assetType, Long assetId) {
+        List<ApplicationAsset> links = applicationAssetRepository.findByAssetTypeAndAssetId(assetType, assetId);
+        return links.stream().filter(ApplicationAsset::getIsPrimary).map(ApplicationAsset::getApplication).findFirst()
+                .orElseGet(() -> links.stream().map(ApplicationAsset::getApplication).findFirst().orElse(null));
     }
 
     private int processAsset(List<NotificationRule> rules, String category, AssetCategory assetType, Long assetId,

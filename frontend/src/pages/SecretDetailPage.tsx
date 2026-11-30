@@ -4,13 +4,12 @@ import { Alert, Box, Button, Chip, Divider, Grid, Paper, Stack, Typography } fro
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import EditIcon from '@mui/icons-material/Edit';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import { getSecret, listAssetTypes, listEnvironments, listTeams, sendTestNotification } from '../api/endpoints';
-import type { AssetType, Environment, Secret, Team } from '../types';
+import { getSecret, listEnvironments, sendTestNotification } from '../api/endpoints';
+import type { Environment, Secret } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import SecretFormDialog from '../components/SecretFormDialog';
 import DeploymentsPanel from '../components/DeploymentsPanel';
 import { useAuth } from '../contexts/AuthContext';
-import { statusLabel } from '../i18n';
 
 function Field({ label, value }: { label: string; value?: string | number | null }) {
   return (
@@ -31,8 +30,6 @@ export default function SecretDetailPage() {
 
   const [secret, setSecret] = useState<Secret | null>(null);
   const [environments, setEnvironments] = useState<Environment[]>([]);
-  const [secretTypes, setSecretTypes] = useState<AssetType[]>([]);
-  const [teams, setTeams] = useState<Team[]>([]);
   const [editOpen, setEditOpen] = useState(false);
   const [notifyStatus, setNotifyStatus] = useState<string | null>(null);
 
@@ -43,8 +40,6 @@ export default function SecretDetailPage() {
   useEffect(load, [id]);
   useEffect(() => {
     listEnvironments().then(setEnvironments);
-    listAssetTypes('SECRET').then(setSecretTypes);
-    listTeams().then(setTeams);
   }, []);
 
   if (!secret) return <Typography>Cargando...</Typography>;
@@ -67,7 +62,6 @@ export default function SecretDetailPage() {
             </Typography>
             <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
               {secret.expirationDate && <SemaphoreChip status={secret.semaphoreStatus} days={secret.daysRemaining} />}
-              <Chip label={statusLabel(secret.status)} variant="outlined" size="small" />
               <Chip label={secret.environmentName} color="primary" variant="outlined" size="small" />
             </Stack>
           </Box>
@@ -87,16 +81,13 @@ export default function SecretDetailPage() {
 
         <Grid container spacing={4}>
           <Grid item xs={12} md={4}>
-            <Field label="Tipo" value={secret.secretTypeName} />
-            <Field label="Descripción" value={secret.description} />
-            <Field label="Sistema de almacenamiento" value={secret.storageSystem} />
-            <Field label="Referencia" value={secret.secretReference} />
+            <Field label="App services name" value={secret.appServiceName} />
+            <Field label="Client ID" value={secret.clientId} />
+            <Field label="Secret" value={secret.secret} />
           </Grid>
           <Grid item xs={12} md={4}>
             <Field label="Fecha de vencimiento" value={secret.expirationDate || 'Sin vencimiento'} />
-            <Field label="Propietario" value={secret.owner} />
-            <Field label="Equipo" value={secret.teamName} />
-            <Field label="Correo de contacto" value={secret.contactEmail} />
+            <Field label="RITM o CHG" value={secret.changeReference} />
           </Grid>
           <Grid item xs={12} md={4}>
             <Typography variant="caption" color="text.secondary" display="block">
@@ -141,8 +132,6 @@ export default function SecretDetailPage() {
         }}
         secret={secret}
         environments={environments}
-        secretTypes={secretTypes}
-        teams={teams}
       />
     </Box>
   );

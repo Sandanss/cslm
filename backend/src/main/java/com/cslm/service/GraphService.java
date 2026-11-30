@@ -37,8 +37,9 @@ public class GraphService {
     public GraphResponse secretDependencies(Long secretId) {
         Secret secret = secretRepository.findById(secretId)
                 .orElseThrow(() -> ResourceNotFoundException.of("Secret", secretId));
+        String semaphore = semaphoreService.statusFor(secret.getExpirationDate()).name();
         return assetDependencies(AssetCategory.SECRET, secret.getId(), "secret-" + secret.getId(), secret.getName(),
-                secret.getEnvironment(), secret.getStatus(), semaphoreService.statusFor(secret.getExpirationDate()).name(),
+                secret.getEnvironment(), semaphore, semaphore,
                 semaphoreService.daysRemaining(secret.getExpirationDate()),
                 secret.getExpirationDate() == null ? null : secret.getExpirationDate().toString());
     }
@@ -120,9 +121,10 @@ public class GraphService {
                     addEdgeOnce(edges, appNodeId + "-" + envNodeId, appNodeId, envNodeId, "has environment");
 
                     String secretNodeId = "secret-" + secret.getId();
+                    String semaphore = semaphoreService.statusFor(secret.getExpirationDate()).name();
                     nodes.add(new GraphNode(secretNodeId, secret.getName(), "SECRET", Map.of(
-                            "status", secret.getStatus(),
-                            "semaphore", semaphoreService.statusFor(secret.getExpirationDate()).name(),
+                            "status", semaphore,
+                            "semaphore", semaphore,
                             "daysRemaining", semaphoreService.daysRemaining(secret.getExpirationDate()),
                             "expirationDate", secret.getExpirationDate() == null ? "" : secret.getExpirationDate().toString()
                     )));

@@ -158,25 +158,25 @@ FROM asset_types at, environments e, teams t WHERE at.category='CERTIFICATE' AND
 -- ---------------------------------------------------------------------
 -- Secrets
 -- ---------------------------------------------------------------------
-INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, owner, team_id, contact_email, expiration_date, status, notes)
-SELECT 'corporate-db-cred', st.id, 'Database credential for corporate banking primary DB', 'HashiCorp Vault', 'secret/corporate-banking/db', e.id, 'Jane Smith', t.id, 'jane.smith@example.com', NULL, 'ACTIVE', 'Rotated quarterly via Vault policy'
-FROM asset_types st, environments e, teams t WHERE st.category='SECRET' AND st.code='DATABASE_CREDENTIAL' AND e.code='PRODUCCION' AND t.name='Core Banking';
+INSERT INTO secrets (name, app_service_name, client_id, secret_reference, environment_id, expiration_date, change_reference, notes)
+SELECT 'corporate-db-cred', 'corporate-banking-core', 'svc-corporate-db', 'secret/corporate-banking/db', e.id, NULL, 'CHG0012345', 'Rotated quarterly via Vault policy'
+FROM environments e WHERE e.code='PRODUCCION';
 
-INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, owner, team_id, contact_email, expiration_date, status, notes)
-SELECT 'payments-api-key', st.id, 'API key for card network integration', 'AWS Secrets Manager', 'arn:aws:secretsmanager:us-east-1:123456789012:secret:payments/api-key', e.id, 'Ana Torres', t.id, 'ana.torres@example.com', '2026-10-05', 'ACTIVE', 'Rotate before expiration per vendor policy'
-FROM asset_types st, environments e, teams t WHERE st.category='SECRET' AND st.code='API_KEY' AND e.code='PRODUCCION' AND t.name='Payments Engineering';
+INSERT INTO secrets (name, app_service_name, client_id, secret_reference, environment_id, expiration_date, change_reference, notes)
+SELECT 'payments-api-key', 'payments-gateway', 'cl-payments-gw-01', 'arn:aws:secretsmanager:us-east-1:123456789012:secret:payments/api-key', e.id, '2026-10-05', 'RITM0098765', 'Rotate before expiration per vendor policy'
+FROM environments e WHERE e.code='PRODUCCION';
 
-INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, owner, team_id, contact_email, expiration_date, status, notes)
-SELECT 'mobile-oauth-secret', st.id, 'OAuth2 client secret for mobile app backend', 'Azure Key Vault', 'https://cslm-kv.vault.azure.net/secrets/mobile-oauth-client', e.id, 'Carlos Ruiz', t.id, 'carlos.ruiz@example.com', '2026-09-12', 'ACTIVE', 'Consumed by mobile BFF service'
-FROM asset_types st, environments e, teams t WHERE st.category='SECRET' AND st.code='OAUTH_CLIENT_SECRET' AND e.code='PRODUCCION' AND t.name='Core Banking';
+INSERT INTO secrets (name, app_service_name, client_id, secret_reference, environment_id, expiration_date, change_reference, notes)
+SELECT 'mobile-oauth-secret', 'mobile-banking-bff', 'cl-mobile-bff', 'https://cslm-kv.vault.azure.net/secrets/mobile-oauth-client', e.id, '2026-09-12', 'CHG0012398', 'Consumed by mobile BFF service'
+FROM environments e WHERE e.code='PRODUCCION';
 
-INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, owner, team_id, contact_email, expiration_date, status, notes)
-SELECT 'treasury-service-account', st.id, 'Service account used by treasury batch jobs', 'HashiCorp Vault', 'secret/treasury/svc-account', e.id, 'Mark Lee', t.id, 'mark.lee@example.com', NULL, 'ACTIVE', 'No expiration - monitored manually'
-FROM asset_types st, environments e, teams t WHERE st.category='SECRET' AND st.code='SERVICE_ACCOUNT' AND e.code='DESARROLLO' AND t.name='Treasury IT';
+INSERT INTO secrets (name, app_service_name, client_id, secret_reference, environment_id, expiration_date, change_reference, notes)
+SELECT 'treasury-service-account', 'treasury-batch', 'svc-treasury-batch', 'secret/treasury/svc-account', e.id, NULL, NULL, 'No expiration - monitored manually'
+FROM environments e WHERE e.code='DESARROLLO';
 
-INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, owner, team_id, contact_email, expiration_date, status, notes)
-SELECT 'corporate-encryption-key', st.id, 'Field-level encryption key for PII data', 'HashiCorp Vault', 'secret/corporate-banking/enc-key', e.id, 'Jane Smith', t.id, 'jane.smith@example.com', '2027-06-01', 'ACTIVE', 'Used by data-at-rest encryption module'
-FROM asset_types st, environments e, teams t WHERE st.category='SECRET' AND st.code='ENCRYPTION_KEY' AND e.code='LAB_PROYECTOS' AND t.name='Core Banking';
+INSERT INTO secrets (name, app_service_name, client_id, secret_reference, environment_id, expiration_date, change_reference, notes)
+SELECT 'corporate-encryption-key', 'corporate-banking-core', 'svc-corporate-enc', 'secret/corporate-banking/enc-key', e.id, '2027-06-01', 'RITM0099010', 'Used by data-at-rest encryption module'
+FROM environments e WHERE e.code='LAB_PROYECTOS';
 
 -- ---------------------------------------------------------------------
 -- Application <-> Asset associations

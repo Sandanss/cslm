@@ -25,12 +25,10 @@ public class SecretController {
     public Page<SecretResponse> search(
             @RequestParam(required = false) Long environmentId,
             @RequestParam(required = false) Boolean production,
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) Long typeId,
             @RequestParam(required = false) Long applicationId,
             @RequestParam(required = false) String search,
             Pageable pageable) {
-        return secretService.search(environmentId, production, status, typeId, applicationId, search, pageable);
+        return secretService.search(environmentId, production, applicationId, search, pageable);
     }
 
     @GetMapping("/{id}")

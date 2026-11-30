@@ -24,12 +24,11 @@ import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
-import { deleteSecret, listAssetTypes, listEnvironments, listTeams, searchSecrets } from '../api/endpoints';
-import type { AssetType, Environment, Secret, Team } from '../types';
+import { deleteSecret, listEnvironments, searchSecrets } from '../api/endpoints';
+import type { Environment, Secret } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import SecretFormDialog from '../components/SecretFormDialog';
 import { useAuth } from '../contexts/AuthContext';
-import { statusLabel } from '../i18n';
 
 export default function SecretsPage() {
   const { hasRole } = useAuth();
@@ -45,16 +44,12 @@ export default function SecretsPage() {
   const [envKind, setEnvKind] = useState<string>(''); // '' | 'PRODUCTIVE' | 'NON_PRODUCTIVE'
 
   const [environments, setEnvironments] = useState<Environment[]>([]);
-  const [secretTypes, setSecretTypes] = useState<AssetType[]>([]);
-  const [teams, setTeams] = useState<Team[]>([]);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Secret | null>(null);
 
   useEffect(() => {
     listEnvironments().then(setEnvironments);
-    listAssetTypes('SECRET').then(setSecretTypes);
-    listTeams().then(setTeams);
   }, []);
 
   function load() {
@@ -104,7 +99,7 @@ export default function SecretsPage() {
         <Grid container spacing={2}>
           <Grid item xs={12} sm={5}>
             <TextField
-              label="Buscar (nombre, propietario, sistema de almacenamiento...)"
+              label="Buscar (nombre, app service, client id, RITM/CHG...)"
               fullWidth
               size="small"
               value={search}
@@ -159,13 +154,13 @@ export default function SecretsPage() {
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell>Nombre</TableCell>
-                <TableCell>Tipo</TableCell>
+                <TableCell>Name secret</TableCell>
+                <TableCell>App services name</TableCell>
+                <TableCell>Client ID</TableCell>
                 <TableCell>Aplicación(es)</TableCell>
                 <TableCell>Ambiente</TableCell>
-                <TableCell>Propietario</TableCell>
                 <TableCell>Vencimiento</TableCell>
-                <TableCell>Estado</TableCell>
+                <TableCell>RITM o CHG</TableCell>
                 <TableCell align="right">Acciones</TableCell>
               </TableRow>
             </TableHead>
@@ -177,7 +172,8 @@ export default function SecretsPage() {
                       {s.name}
                     </Link>
                   </TableCell>
-                  <TableCell>{s.secretTypeName || '-'}</TableCell>
+                  <TableCell>{s.appServiceName || '-'}</TableCell>
+                  <TableCell>{s.clientId || '-'}</TableCell>
                   <TableCell>{s.applications.map((a) => a.name).join(', ') || '-'}</TableCell>
                   <TableCell>
                     {s.environmentName}
@@ -189,7 +185,6 @@ export default function SecretsPage() {
                       sx={{ ml: 1 }}
                     />
                   </TableCell>
-                  <TableCell>{s.owner || '-'}</TableCell>
                   <TableCell>
                     {s.expirationDate ? (
                       <>
@@ -199,7 +194,7 @@ export default function SecretsPage() {
                       'Sin vencimiento'
                     )}
                   </TableCell>
-                  <TableCell>{statusLabel(s.status)}</TableCell>
+                  <TableCell>{s.changeReference || '-'}</TableCell>
                   <TableCell align="right">
                     <Tooltip title="Ver dependencias">
                       <IconButton size="small" component={RouterLink} to={`/graph/secret/${s.id}`}>
@@ -261,8 +256,6 @@ export default function SecretsPage() {
         }}
         secret={editing}
         environments={environments}
-        secretTypes={secretTypes}
-        teams={teams}
       />
     </Box>
   );

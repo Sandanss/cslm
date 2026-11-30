@@ -170,29 +170,24 @@ CREATE INDEX idx_certificates_environment ON certificates(environment_id);
 -- ---------------------------------------------------------------------
 CREATE TABLE secrets (
     id                BIGINT AUTO_INCREMENT PRIMARY KEY,
-    name              VARCHAR(200) NOT NULL,
-    secret_type_id    BIGINT,
-    description       VARCHAR(1000),
-    storage_system    VARCHAR(150), -- e.g. HashiCorp Vault, Azure Key Vault, AWS Secrets Manager
-    secret_reference  VARCHAR(500), -- external id/path, never the real value
+    name              VARCHAR(200) NOT NULL, -- name secret
+    app_service_name  VARCHAR(200), -- app services name
+    client_id         VARCHAR(150), -- client id
+    secret_reference  VARCHAR(500), -- "secret": external id/path, never the real value
     environment_id    BIGINT NOT NULL,
-    owner             VARCHAR(200),
-    team_id           BIGINT,
-    contact_email     VARCHAR(255),
     expiration_date   DATE,
-    status            VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    change_reference  VARCHAR(50), -- RITM or CHG ticket under which the secret was last updated
     notes             VARCHAR(2000),
     created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_secrets_type FOREIGN KEY (secret_type_id) REFERENCES asset_types(id),
-    CONSTRAINT fk_secrets_environment FOREIGN KEY (environment_id) REFERENCES environments(id),
-    CONSTRAINT fk_secrets_team FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE SET NULL
+    CONSTRAINT fk_secrets_environment FOREIGN KEY (environment_id) REFERENCES environments(id)
 ) ENGINE=InnoDB;
 
 CREATE INDEX idx_secrets_name ON secrets(name);
-CREATE INDEX idx_secrets_owner ON secrets(owner);
 CREATE INDEX idx_secrets_expiration ON secrets(expiration_date);
 CREATE INDEX idx_secrets_environment ON secrets(environment_id);
+CREATE INDEX idx_secrets_change_reference ON secrets(change_reference);
+CREATE INDEX idx_secrets_client_id ON secrets(client_id);
 
 -- ---------------------------------------------------------------------
 -- Application <-> Asset (Certificate|Secret) : many-to-many

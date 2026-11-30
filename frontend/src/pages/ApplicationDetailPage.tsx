@@ -47,7 +47,8 @@ export default function ApplicationDetailPage() {
       .map((e) => ({
         ...e,
         certificates: assetTypeFilter === 'SECRET' ? [] : e.certificates.filter((c) => !statusFilter || c.status === statusFilter),
-        secrets: assetTypeFilter === 'CERTIFICATE' ? [] : e.secrets.filter((s) => !statusFilter || s.status === statusFilter),
+        // Secrets no longer carry a lifecycle status field; the "Estado" filter only applies to certificates.
+        secrets: assetTypeFilter === 'CERTIFICATE' ? [] : e.secrets,
       }));
   }, [assets, environmentFilter, assetTypeFilter, statusFilter]);
 
@@ -173,10 +174,10 @@ export default function ApplicationDetailPage() {
                     <TableCell>
                       <RouterLink to={`/secrets/${s.id}`}>{s.name}</RouterLink>
                     </TableCell>
-                    <TableCell>{s.owner || '-'}</TableCell>
+                    <TableCell>{app.owner || '-'}</TableCell>
                     <TableCell>{s.expirationDate || 'Sin vencimiento'}</TableCell>
                     <TableCell>
-                      {s.expirationDate ? <SemaphoreChip status={s.semaphoreStatus as SemaphoreStatus} days={s.daysRemaining} /> : statusLabel(s.status)}
+                      {s.expirationDate ? <SemaphoreChip status={s.semaphoreStatus as SemaphoreStatus} days={s.daysRemaining} /> : 'Sin vencimiento'}
                     </TableCell>
                   </TableRow>
                 ))}

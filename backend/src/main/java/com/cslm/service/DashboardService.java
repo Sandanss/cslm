@@ -73,11 +73,18 @@ public class DashboardService {
         }
         for (Secret s : secretRepository.findByExpirationDateBetween(today.minusYears(50), horizon)) {
             result.add(toExpiringAsset(AssetCategory.SECRET, s.getId(), s.getName(), s.getEnvironment().getName(),
-                    s.getOwner(), s.getExpirationDate()));
+                    primaryApplicationOwner(AssetCategory.SECRET, s.getId()), s.getExpirationDate()));
         }
         return result.stream()
                 .sorted((a, b) -> a.daysRemaining().compareTo(b.daysRemaining()))
                 .toList();
+    }
+
+    private String primaryApplicationOwner(AssetCategory assetType, Long assetId) {
+        var links = applicationAssetRepository.findByAssetTypeAndAssetId(assetType, assetId);
+        return links.stream().filter(com.cslm.domain.ApplicationAsset::getIsPrimary)
+                .map(aa -> aa.getApplication().getOwner()).findFirst()
+                .orElseGet(() -> links.stream().map(aa -> aa.getApplication().getOwner()).findFirst().orElse(null));
     }
 
     private ExpiringAssetResponse toExpiringAsset(AssetCategory type, Long id, String name, String environmentName,

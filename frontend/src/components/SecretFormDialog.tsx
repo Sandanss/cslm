@@ -11,10 +11,9 @@ import {
   MenuItem,
   TextField,
 } from '@mui/material';
-import type { Application, AssetType, Environment, Secret, Team } from '../types';
+import type { Application, Environment, Secret } from '../types';
 import { createSecret, searchApplications, updateSecret } from '../api/endpoints';
 import { errorMessage } from '../api/client';
-import { statusLabel } from '../i18n';
 
 interface Props {
   open: boolean;
@@ -22,11 +21,9 @@ interface Props {
   onSaved: () => void;
   secret: Secret | null;
   environments: Environment[];
-  secretTypes: AssetType[];
-  teams: Team[];
 }
 
-export default function SecretFormDialog({ open, onClose, onSaved, secret, environments, secretTypes, teams }: Props) {
+export default function SecretFormDialog({ open, onClose, onSaved, secret, environments }: Props) {
   const [form, setForm] = useState<Record<string, any>>({});
   const [applications, setApplications] = useState<Application[]>([]);
   const [selectedApps, setSelectedApps] = useState<Application[]>([]);
@@ -36,7 +33,7 @@ export default function SecretFormDialog({ open, onClose, onSaved, secret, envir
   useEffect(() => {
     if (open) {
       searchApplications({ size: 200 }).then((page) => setApplications(page.content));
-      setForm(secret ? { ...secret } : { environmentId: environments[0]?.id ?? '', status: 'ACTIVE' });
+      setForm(secret ? { ...secret } : { environmentId: environments[0]?.id ?? '' });
       setSelectedApps(secret?.applications.map((a) => ({ id: a.id, name: a.name, code: a.code } as Application)) ?? []);
       setError(null);
     }
@@ -51,16 +48,12 @@ export default function SecretFormDialog({ open, onClose, onSaved, secret, envir
     setError(null);
     const payload = {
       name: form.name,
-      secretTypeId: form.secretTypeId || null,
-      description: form.description || null,
-      storageSystem: form.storageSystem || null,
-      secretReference: form.secretReference || null,
+      appServiceName: form.appServiceName || null,
+      clientId: form.clientId || null,
+      secret: form.secret || null,
       environmentId: form.environmentId,
-      owner: form.owner || null,
-      teamId: form.teamId || null,
-      contactEmail: form.contactEmail || null,
       expirationDate: form.expirationDate || null,
-      status: form.status || 'ACTIVE',
+      changeReference: form.changeReference || null,
       notes: form.notes || null,
       applicationIds: selectedApps.map((a) => a.id),
     };
@@ -89,26 +82,16 @@ export default function SecretFormDialog({ open, onClose, onSaved, secret, envir
         )}
         <Grid container spacing={2} sx={{ mt: 0.5 }}>
           <Grid item xs={12} sm={6}>
-            <TextField label="Nombre" fullWidth required value={form.name || ''} onChange={(e) => set('name', e.target.value)} />
+            <TextField label="Name secret" fullWidth required value={form.name || ''} onChange={(e) => set('name', e.target.value)} />
           </Grid>
           <Grid item xs={12} sm={6}>
-            <TextField select label="Tipo" fullWidth value={form.secretTypeId || ''} onChange={(e) => set('secretTypeId', e.target.value)}>
-              <MenuItem value="">(ninguno)</MenuItem>
-              {secretTypes.map((t) => (
-                <MenuItem key={t.id} value={t.id}>
-                  {t.name}
-                </MenuItem>
-              ))}
-            </TextField>
-          </Grid>
-          <Grid item xs={12}>
-            <TextField label="Descripción" fullWidth value={form.description || ''} onChange={(e) => set('description', e.target.value)} />
+            <TextField label="App services name" fullWidth value={form.appServiceName || ''} onChange={(e) => set('appServiceName', e.target.value)} />
           </Grid>
           <Grid item xs={12} sm={6}>
-            <TextField label="Sistema de almacenamiento" fullWidth value={form.storageSystem || ''} onChange={(e) => set('storageSystem', e.target.value)} placeholder="ej. HashiCorp Vault" />
+            <TextField label="Client ID" fullWidth value={form.clientId || ''} onChange={(e) => set('clientId', e.target.value)} />
           </Grid>
           <Grid item xs={12} sm={6}>
-            <TextField label="Referencia" fullWidth value={form.secretReference || ''} onChange={(e) => set('secretReference', e.target.value)} placeholder="ruta/id en el vault (nunca el valor)" />
+            <TextField label="Secret" fullWidth value={form.secret || ''} onChange={(e) => set('secret', e.target.value)} placeholder="ruta/id en el vault (nunca el valor real)" />
           </Grid>
           <Grid item xs={12} sm={6}>
             <TextField select label="Ambiente" fullWidth required value={form.environmentId || ''} onChange={(e) => set('environmentId', e.target.value)}>
@@ -130,29 +113,7 @@ export default function SecretFormDialog({ open, onClose, onSaved, secret, envir
             />
           </Grid>
           <Grid item xs={12} sm={6}>
-            <TextField label="Propietario" fullWidth value={form.owner || ''} onChange={(e) => set('owner', e.target.value)} />
-          </Grid>
-          <Grid item xs={12} sm={6}>
-            <TextField label="Correo de contacto" fullWidth value={form.contactEmail || ''} onChange={(e) => set('contactEmail', e.target.value)} />
-          </Grid>
-          <Grid item xs={12} sm={6}>
-            <TextField select label="Equipo" fullWidth value={form.teamId || ''} onChange={(e) => set('teamId', e.target.value)}>
-              <MenuItem value="">(ninguno)</MenuItem>
-              {teams.map((t) => (
-                <MenuItem key={t.id} value={t.id}>
-                  {t.name}
-                </MenuItem>
-              ))}
-            </TextField>
-          </Grid>
-          <Grid item xs={12} sm={6}>
-            <TextField select label="Estado" fullWidth value={form.status || 'ACTIVE'} onChange={(e) => set('status', e.target.value)}>
-              {['ACTIVE', 'ROTATED', 'REVOKED', 'RETIRED'].map((s) => (
-                <MenuItem key={s} value={s}>
-                  {statusLabel(s)}
-                </MenuItem>
-              ))}
-            </TextField>
+            <TextField label="RITM o CHG" fullWidth value={form.changeReference || ''} onChange={(e) => set('changeReference', e.target.value)} placeholder="ej. RITM0012345 / CHG0012345" />
           </Grid>
           <Grid item xs={12}>
             <Autocomplete

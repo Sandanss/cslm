@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,12 +47,22 @@ public class NotificationHistoryService {
         } else {
             Secret secret = secretRepository.findById(request.assetId())
                     .orElseThrow(() -> ResourceNotFoundException.of("Secret", request.assetId()));
+            Application owningApp = primaryApplication(type, secret.getId());
             history = notificationService.sendExpirationNotification(type, secret.getId(), secret.getName(),
-                    applicationNames(type, secret.getId()), secret.getEnvironment().getName(), secret.getOwner(),
-                    secret.getTeam(), secret.getContactEmail(), secret.getExpirationDate(),
+                    applicationNames(type, secret.getId()), secret.getEnvironment().getName(),
+                    owningApp == null ? null : owningApp.getOwner(),
+                    owningApp == null ? null : owningApp.getTeam(),
+                    owningApp == null ? null : owningApp.getOwnerEmail(),
+                    secret.getExpirationDate(),
                     locationSummary(type, secret.getId()), null).get(0);
         }
         return toResponse(history);
+    }
+
+    private Application primaryApplication(AssetCategory assetType, Long assetId) {
+        List<ApplicationAsset> links = applicationAssetRepository.findByAssetTypeAndAssetId(assetType, assetId);
+        return links.stream().filter(ApplicationAsset::getIsPrimary).map(ApplicationAsset::getApplication).findFirst()
+                .orElseGet(() -> links.stream().map(ApplicationAsset::getApplication).findFirst().orElse(null));
     }
 
     private String applicationNames(AssetCategory type, Long assetId) {

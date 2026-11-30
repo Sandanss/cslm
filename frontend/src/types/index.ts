@@ -74,21 +74,15 @@ export interface Certificate {
 export interface Secret {
   id: number;
   name: string;
-  secretTypeId: number | null;
-  secretTypeName: string | null;
-  description: string | null;
-  storageSystem: string | null;
-  secretReference: string | null;
+  appServiceName: string | null;
+  clientId: string | null;
+  secret: string | null;
   environmentId: number;
   environmentName: string;
-  owner: string | null;
-  teamId: number | null;
-  teamName: string | null;
-  contactEmail: string | null;
   expirationDate: string | null;
   daysRemaining: number;
   semaphoreStatus: SemaphoreStatus;
-  status: string;
+  changeReference: string | null;
   notes: string | null;
   applications: ApplicationSummary[];
   deployments: DeploymentSummary[];
