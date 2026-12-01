@@ -39,11 +39,19 @@ const navItems = [
   { label: 'Administración', path: '/administration', icon: <SettingsIcon /> },
 ];
 
+// VIEWER loses these from the sidebar entirely (Ambientes, Notificaciones, Administración).
+const VIEWER_HIDDEN_PATHS = ['/environments', '/notifications', '/administration'];
+
 export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const { username, roles, logout } = useAuth();
+  const { username, roles, logout, hasRole } = useAuth();
   const navigate = useNavigate();
+
+  const isViewerOnly = hasRole('VIEWER') && !hasRole('ADMIN') && !hasRole('OPERATOR');
+  const visibleNavItems = isViewerOnly
+    ? navItems.filter((item) => !VIEWER_HIDDEN_PATHS.includes(item.path))
+    : navItems;
 
   const drawer = (
     <div>
@@ -54,7 +62,7 @@ export default function AppLayout() {
       </Toolbar>
       <Divider />
       <List>
-        {navItems.map((item) => (
+        {visibleNavItems.map((item) => (
           <ListItemButton
             key={item.path}
             component={NavLink}

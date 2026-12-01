@@ -18,6 +18,7 @@ import type {
   Secret,
   SystemSetting,
   Team,
+  TeamMember,
   User,
 } from '../types';
 
@@ -123,6 +124,7 @@ export const createTeam = (payload: Record<string, unknown>) => apiClient.post<T
 export const updateTeam = (id: number, payload: Record<string, unknown>) =>
   apiClient.put<Team>(`/teams/${id}`, payload).then((r) => r.data);
 export const deleteTeam = (id: number) => apiClient.delete(`/teams/${id}`);
+export const getMyTeamMembers = () => apiClient.get<TeamMember[]>('/teams/my-members').then((r) => r.data);
 
 // ---- Catalogs ----
 export const listAssetTypes = (category?: 'CERTIFICATE' | 'SECRET') =>

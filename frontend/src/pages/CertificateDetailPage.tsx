@@ -113,8 +113,7 @@ export default function CertificateDetailPage() {
             <Field label="Fecha de emisión" value={cert.issueDate} />
             <Field label="Fecha de vencimiento" value={cert.expirationDate} />
             <Field label="Días restantes" value={cert.daysRemaining} />
-            <Field label="Propietario" value={cert.owner} />
-            <Field label="Equipo" value={cert.teamName} />
+            <Field label="Equipo responsable" value={cert.teamName} />
             <Field label="Correo de contacto" value={cert.contactEmail} />
             <Field label="Referencia de Cambio (CHG) / Requerimiento (RITM)" value={cert.lastChangeReference} />
           </Grid>

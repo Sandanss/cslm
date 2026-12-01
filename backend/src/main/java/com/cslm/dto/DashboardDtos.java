@@ -14,7 +14,7 @@ public class DashboardDtos {
 
     public record ExpiringAssetResponse(
             String assetType, Long assetId, String name,
-            String applicationNames, String environmentName, String owner,
+            String applicationNames, String environmentName, String teamName,
             LocalDate expirationDate, Long daysRemaining, String semaphoreStatus
     ) {}
 }

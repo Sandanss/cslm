@@ -56,9 +56,6 @@ public class Certificate {
     @JoinColumn(name = "environment_id", nullable = false)
     private Environment environment;
 
-    @Column(length = 200)
-    private String owner;
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "team_id")
     private Team team;

@@ -50,7 +50,7 @@ export default function DashboardPage() {
   const filtered = useMemo(
     () =>
       expiring.filter((e) =>
-        [e.name, e.applicationNames, e.environmentName, e.owner ?? ''].join(' ').toLowerCase().includes(filter.toLowerCase())
+        [e.name, e.applicationNames, e.environmentName, e.teamName ?? ''].join(' ').toLowerCase().includes(filter.toLowerCase())
       ),
     [expiring, filter]
   );
@@ -127,7 +127,7 @@ export default function DashboardPage() {
                 <TableCell>Tipo</TableCell>
                 <TableCell>Aplicación</TableCell>
                 <TableCell>Ambiente</TableCell>
-                <TableCell>Propietario</TableCell>
+                <TableCell>Equipo</TableCell>
                 <TableCell>Vencimiento</TableCell>
                 <TableCell>Días</TableCell>
                 <TableCell>Estado</TableCell>
@@ -149,7 +149,7 @@ export default function DashboardPage() {
                     <TableCell>{assetTypeLabel(row.assetType)}</TableCell>
                     <TableCell>{row.applicationNames || '-'}</TableCell>
                     <TableCell>{row.environmentName}</TableCell>
-                    <TableCell>{row.owner || '-'}</TableCell>
+                    <TableCell>{row.teamName || '-'}</TableCell>
                     <TableCell>{row.expirationDate}</TableCell>
                     <TableCell>{row.daysRemaining}</TableCell>
                     <TableCell>

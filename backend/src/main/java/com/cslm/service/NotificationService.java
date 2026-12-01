@@ -40,14 +40,14 @@ public class NotificationService {
      */
     public List<NotificationHistory> sendExpirationNotification(AssetCategory assetType, Long assetId, String assetName,
                                                                   String applicationNames, String environmentName,
-                                                                  String owner, Team team, String contactEmail,
+                                                                  Team team, String contactEmail,
                                                                   LocalDate expirationDate, String location,
                                                                   NotificationRule rule) {
         long daysRemaining = semaphoreService.daysRemaining(expirationDate);
         SemaphoreStatus status = semaphoreService.statusFor(expirationDate);
 
         String subject = buildSubject(assetType, assetName, daysRemaining);
-        String body = buildBody(assetType, assetName, applicationNames, environmentName, owner,
+        String body = buildBody(assetType, assetName, applicationNames, environmentName, team,
                 expirationDate, daysRemaining, status, location);
 
         Set<String> recipients = resolveRecipients(team, contactEmail);
@@ -97,7 +97,7 @@ public class NotificationService {
             recipients.add(contactEmail.trim());
         }
         if (team != null) {
-            userRepository.findByTeams_IdAndActiveTrue(team.getId()).forEach(user -> {
+            userRepository.findByTeam_IdAndActiveTrue(team.getId()).forEach(user -> {
                 String email = user.getEmail();
                 if (email != null && !email.isBlank()) {
                     recipients.add(email.trim());
@@ -123,7 +123,7 @@ public class NotificationService {
     }
 
     private String buildBody(AssetCategory type, String name, String applicationNames, String environmentName,
-                              String owner, LocalDate expirationDate, long daysRemaining, SemaphoreStatus status,
+                              Team team, LocalDate expirationDate, long daysRemaining, SemaphoreStatus status,
                               String location) {
         String kind = type == AssetCategory.CERTIFICATE ? "Certificate" : "Secret";
         String action = daysRemaining < 0
@@ -137,7 +137,7 @@ public class NotificationService {
                 Type: %s
                 Application(s): %s
                 Environment: %s
-                Owner: %s
+                Responsible team: %s
                 Location: %s
                 Expiration date: %s
                 Days remaining: %d
@@ -146,7 +146,7 @@ public class NotificationService {
                 Recommended action: %s
 
                 This is an automated message from the Certificate & Secret Lifecycle Manager (CSLM).
-                """.formatted(kind, name, kind, applicationNames, environmentName, owner,
+                """.formatted(kind, name, kind, applicationNames, environmentName, team == null ? "N/A" : team.getName(),
                 location == null ? "N/A" : location, expirationDate, daysRemaining, status, action);
     }
 }

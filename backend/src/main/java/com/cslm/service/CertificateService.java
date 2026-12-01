@@ -56,7 +56,6 @@ public class CertificateService {
         Certificate cert = getEntity(id);
         auditService.logFieldChange("Certificate", id, "expirationDate", cert.getExpirationDate(), request.expirationDate());
         auditService.logFieldChange("Certificate", id, "status", cert.getStatus(), request.status());
-        auditService.logFieldChange("Certificate", id, "owner", cert.getOwner(), request.owner());
         auditService.logFieldChange("Certificate", id, "lastChangeReference", cert.getLastChangeReference(), request.lastChangeReference());
         applyRequest(cert, request);
         cert = certificateRepository.save(cert);
@@ -104,7 +103,6 @@ public class CertificateService {
         cert.setExpirationDate(request.expirationDate());
         cert.setEnvironment(environmentRepository.findById(request.environmentId())
                 .orElseThrow(() -> ResourceNotFoundException.of("Environment", request.environmentId())));
-        cert.setOwner(request.owner());
         cert.setTeam(request.teamId() == null ? null :
                 teamRepository.findById(request.teamId()).orElseThrow(() -> ResourceNotFoundException.of("Team", request.teamId())));
         cert.setContactEmail(request.contactEmail());
@@ -157,7 +155,7 @@ public class CertificateService {
                 semaphoreService.daysRemaining(c.getExpirationDate()),
                 semaphoreService.statusFor(c.getExpirationDate()).name(),
                 c.getEnvironment().getId(), c.getEnvironment().getName(),
-                c.getOwner(), c.getTeam() == null ? null : c.getTeam().getId(),
+                c.getTeam() == null ? null : c.getTeam().getId(),
                 c.getTeam() == null ? null : c.getTeam().getName(), c.getContactEmail(),
                 c.getNotes(), c.getStatus(), c.getLastChangeReference(),
                 c.getCertificatePem() != null,

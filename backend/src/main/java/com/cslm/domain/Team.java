@@ -29,7 +29,7 @@ public class Team {
     @Builder.Default
     private Boolean active = true;
 
-    @ManyToMany(mappedBy = "teams", fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "team", fetch = FetchType.LAZY)
     @Builder.Default
     private Set<User> users = new HashSet<>();
 

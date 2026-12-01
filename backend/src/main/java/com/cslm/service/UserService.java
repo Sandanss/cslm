@@ -52,7 +52,7 @@ public class UserService {
                 .passwordHash(passwordEncoder.encode(request.password()))
                 .active(true)
                 .roles(resolveRoles(request.roles()))
-                .teams(resolveTeams(request.teamIds()))
+                .team(resolveTeam(request.teamId()))
                 .build();
         user = userRepository.save(user);
         auditService.logCreate("User", user.getId());
@@ -71,9 +71,7 @@ public class UserService {
         if (request.roles() != null) {
             user.setRoles(resolveRoles(request.roles()));
         }
-        if (request.teamIds() != null) {
-            user.setTeams(resolveTeams(request.teamIds()));
-        }
+        user.setTeam(resolveTeam(request.teamId()));
         return toResponse(userRepository.save(user));
     }
 
@@ -92,16 +90,12 @@ public class UserService {
         return roles;
     }
 
-    private Set<Team> resolveTeams(List<Long> teamIds) {
-        if (teamIds == null || teamIds.isEmpty()) {
-            return new HashSet<>();
+    private Team resolveTeam(Long teamId) {
+        if (teamId == null) {
+            return null;
         }
-        Set<Team> teams = new HashSet<>();
-        for (Long teamId : teamIds) {
-            teams.add(teamRepository.findById(teamId)
-                    .orElseThrow(() -> new BadRequestException("Unknown team: " + teamId)));
-        }
-        return teams;
+        return teamRepository.findById(teamId)
+                .orElseThrow(() -> new BadRequestException("Unknown team: " + teamId));
     }
 
     private User getEntity(Long id) {
@@ -109,11 +103,10 @@ public class UserService {
     }
 
     private UserResponse toResponse(User u) {
+        Team t = u.getTeam();
         return new UserResponse(u.getId(), u.getUsername(), u.getEmail(), u.getFullName(), u.getActive(),
                 u.getRoles().stream().map(Role::getName).collect(Collectors.toSet()),
-                u.getTeams().stream()
-                        .map(t -> new TeamResponse(t.getId(), t.getName(), t.getDescription(), t.getActive(), t.getCreatedAt(), t.getUpdatedAt()))
-                        .collect(Collectors.toSet()),
+                t == null ? null : new TeamResponse(t.getId(), t.getName(), t.getDescription(), t.getActive(), t.getCreatedAt(), t.getUpdatedAt()),
                 u.getCreatedAt(), u.getUpdatedAt());
     }
 }

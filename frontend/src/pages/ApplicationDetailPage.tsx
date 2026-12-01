@@ -149,7 +149,7 @@ export default function ApplicationDetailPage() {
                 <TableRow>
                   <TableCell>Tipo</TableCell>
                   <TableCell>Nombre</TableCell>
-                  <TableCell>Propietario</TableCell>
+                  <TableCell>Equipo</TableCell>
                   <TableCell>Vencimiento</TableCell>
                   <TableCell>Estado</TableCell>
                 </TableRow>
@@ -161,7 +161,7 @@ export default function ApplicationDetailPage() {
                     <TableCell>
                       <RouterLink to={`/certificates/${c.id}`}>{c.name}</RouterLink>
                     </TableCell>
-                    <TableCell>{c.owner || '-'}</TableCell>
+                    <TableCell>{c.teamName || '-'}</TableCell>
                     <TableCell>{c.expirationDate}</TableCell>
                     <TableCell>
                       <SemaphoreChip status={c.semaphoreStatus as SemaphoreStatus} days={c.daysRemaining} />
@@ -174,7 +174,7 @@ export default function ApplicationDetailPage() {
                     <TableCell>
                       <RouterLink to={`/secrets/${s.id}`}>{s.name}</RouterLink>
                     </TableCell>
-                    <TableCell>{app.owner || '-'}</TableCell>
+                    <TableCell>{s.teamName || '-'}</TableCell>
                     <TableCell>{s.expirationDate || 'Sin vencimiento'}</TableCell>
                     <TableCell>
                       {s.expirationDate ? <SemaphoreChip status={s.semaphoreStatus as SemaphoreStatus} days={s.daysRemaining} /> : 'Sin vencimiento'}

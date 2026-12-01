@@ -24,7 +24,6 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
             "   or lower(c.commonName) like lower(concat('%',:search,'%')) " +
             "   or lower(c.subject) like lower(concat('%',:search,'%')) " +
             "   or lower(c.serialNumber) like lower(concat('%',:search,'%')) " +
-            "   or lower(c.owner) like lower(concat('%',:search,'%')) " +
             "   or lower(c.contactEmail) like lower(concat('%',:search,'%')))")
     Page<Certificate> search(@Param("environmentId") Long environmentId,
                               @Param("production") Boolean production,

@@ -1,5 +1,6 @@
 package com.cslm.controller;
 
+import com.cslm.dto.TeamDtos.TeamMemberResponse;
 import com.cslm.dto.TeamDtos.TeamRequest;
 import com.cslm.dto.TeamDtos.TeamResponse;
 import com.cslm.service.TeamService;
@@ -26,6 +27,13 @@ public class TeamController {
     @GetMapping("/{id}")
     public TeamResponse findById(@PathVariable Long id) {
         return teamService.findById(id);
+    }
+
+    // Members of the signed-in user's own team: open to any authenticated role
+    // (ADMIN/OPERATOR/VIEWER) so a non-admin can see their teammates.
+    @GetMapping("/my-members")
+    public List<TeamMemberResponse> myMembers() {
+        return teamService.myTeamMembers();
     }
 
     @PostMapping

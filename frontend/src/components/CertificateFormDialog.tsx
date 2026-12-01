@@ -99,7 +99,6 @@ export default function CertificateFormDialog({ open, onClose, onSaved, certific
       issueDate: form.issueDate || null,
       expirationDate: form.expirationDate,
       environmentId: form.environmentId,
-      owner: form.owner || null,
       teamId: form.teamId || null,
       contactEmail: form.contactEmail || null,
       notes: form.notes || null,
@@ -249,15 +248,12 @@ export default function CertificateFormDialog({ open, onClose, onSaved, certific
             />
           </Grid>
           <Grid item xs={12} sm={6}>
-            <TextField label="Propietario" fullWidth value={form.owner || ''} onChange={(e) => set('owner', e.target.value)} />
-          </Grid>
-          <Grid item xs={12} sm={6}>
             <TextField label="Correo de contacto" fullWidth value={form.contactEmail || ''} onChange={(e) => set('contactEmail', e.target.value)} />
           </Grid>
           <Grid item xs={12} sm={6}>
             <TextField
               select
-              label="Equipo"
+              label="Equipo responsable"
               fullWidth
               value={form.teamId || ''}
               onChange={(e) => set('teamId', e.target.value)}

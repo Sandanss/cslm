@@ -20,6 +20,8 @@ CREATE TABLE users (
     email         VARCHAR(255) NOT NULL,
     full_name     VARCHAR(255),
     active        BOOLEAN NOT NULL DEFAULT TRUE,
+    -- A user belongs to at most one responsible team (nullable: not every user is tied to a team).
+    team_id       BIGINT,
     created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT uq_users_username UNIQUE (username),
@@ -46,6 +48,9 @@ CREATE TABLE teams (
     updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT uq_teams_name UNIQUE (name)
 ) ENGINE=InnoDB;
+
+ALTER TABLE users ADD CONSTRAINT fk_users_team FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE SET NULL;
+CREATE INDEX idx_users_team ON users(team_id);
 
 -- ---------------------------------------------------------------------
 -- Environments (configurable, ordered, not hardcoded)
@@ -145,7 +150,6 @@ CREATE TABLE certificates (
     issue_date          DATE,
     expiration_date     DATE NOT NULL,
     environment_id      BIGINT NOT NULL,
-    owner               VARCHAR(200),
     team_id             BIGINT,
     contact_email       VARCHAR(255),
     notes               VARCHAR(2000),
@@ -161,7 +165,6 @@ CREATE INDEX idx_certificates_name ON certificates(name);
 CREATE INDEX idx_certificates_alias ON certificates(alias);
 CREATE INDEX idx_certificates_serial ON certificates(serial_number);
 CREATE INDEX idx_certificates_cn ON certificates(common_name);
-CREATE INDEX idx_certificates_owner ON certificates(owner);
 CREATE INDEX idx_certificates_expiration ON certificates(expiration_date);
 CREATE INDEX idx_certificates_environment ON certificates(environment_id);
 
@@ -170,24 +173,27 @@ CREATE INDEX idx_certificates_environment ON certificates(environment_id);
 -- ---------------------------------------------------------------------
 CREATE TABLE secrets (
     id                BIGINT AUTO_INCREMENT PRIMARY KEY,
-    name              VARCHAR(200) NOT NULL, -- name secret
-    app_service_name  VARCHAR(200), -- app services name
-    client_id         VARCHAR(150), -- client id
-    secret_reference  VARCHAR(500), -- "secret": external id/path, never the real value
+    name              VARCHAR(200) NOT NULL,
+    secret_type_id    BIGINT,
+    description       VARCHAR(1000),
+    storage_system    VARCHAR(150), -- e.g. HashiCorp Vault, Azure Key Vault, AWS Secrets Manager
+    secret_reference  VARCHAR(500), -- external id/path, never the real value
     environment_id    BIGINT NOT NULL,
+    team_id           BIGINT,
+    contact_email     VARCHAR(255),
     expiration_date   DATE,
-    change_reference  VARCHAR(50), -- RITM or CHG ticket under which the secret was last updated
+    status            VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
     notes             VARCHAR(2000),
     created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_secrets_environment FOREIGN KEY (environment_id) REFERENCES environments(id)
+    CONSTRAINT fk_secrets_type FOREIGN KEY (secret_type_id) REFERENCES asset_types(id),
+    CONSTRAINT fk_secrets_environment FOREIGN KEY (environment_id) REFERENCES environments(id),
+    CONSTRAINT fk_secrets_team FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE INDEX idx_secrets_name ON secrets(name);
 CREATE INDEX idx_secrets_expiration ON secrets(expiration_date);
 CREATE INDEX idx_secrets_environment ON secrets(environment_id);
-CREATE INDEX idx_secrets_change_reference ON secrets(change_reference);
-CREATE INDEX idx_secrets_client_id ON secrets(client_id);
 
 -- ---------------------------------------------------------------------
 -- Application <-> Asset (Certificate|Secret) : many-to-many

@@ -69,31 +69,24 @@ public class DashboardService {
 
         for (Certificate c : certificateRepository.findByExpirationDateBetween(today.minusYears(50), horizon)) {
             result.add(toExpiringAsset(AssetCategory.CERTIFICATE, c.getId(), c.getName(), c.getEnvironment().getName(),
-                    c.getOwner(), c.getExpirationDate()));
+                    c.getTeam() == null ? null : c.getTeam().getName(), c.getExpirationDate()));
         }
         for (Secret s : secretRepository.findByExpirationDateBetween(today.minusYears(50), horizon)) {
             result.add(toExpiringAsset(AssetCategory.SECRET, s.getId(), s.getName(), s.getEnvironment().getName(),
-                    primaryApplicationOwner(AssetCategory.SECRET, s.getId()), s.getExpirationDate()));
+                    s.getTeam() == null ? null : s.getTeam().getName(), s.getExpirationDate()));
         }
         return result.stream()
                 .sorted((a, b) -> a.daysRemaining().compareTo(b.daysRemaining()))
                 .toList();
     }
 
-    private String primaryApplicationOwner(AssetCategory assetType, Long assetId) {
-        var links = applicationAssetRepository.findByAssetTypeAndAssetId(assetType, assetId);
-        return links.stream().filter(com.cslm.domain.ApplicationAsset::getIsPrimary)
-                .map(aa -> aa.getApplication().getOwner()).findFirst()
-                .orElseGet(() -> links.stream().map(aa -> aa.getApplication().getOwner()).findFirst().orElse(null));
-    }
-
     private ExpiringAssetResponse toExpiringAsset(AssetCategory type, Long id, String name, String environmentName,
-                                                   String owner, LocalDate expirationDate) {
+                                                   String teamName, LocalDate expirationDate) {
         String applicationNames = applicationAssetRepository.findByAssetTypeAndAssetId(type, id).stream()
                 .map(aa -> aa.getApplication().getName())
                 .distinct()
                 .collect(Collectors.joining(", "));
-        return new ExpiringAssetResponse(type.name(), id, name, applicationNames, environmentName, owner,
+        return new ExpiringAssetResponse(type.name(), id, name, applicationNames, environmentName, teamName,
                 expirationDate, semaphoreService.daysRemaining(expirationDate), semaphoreService.statusFor(expirationDate).name());
     }
 }

@@ -21,24 +21,36 @@ public class Secret {
     @Column(nullable = false, length = 200)
     private String name;
 
-    @Column(name = "app_service_name", length = 200)
-    private String appServiceName;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "secret_type_id")
+    private AssetType secretType;
 
-    @Column(name = "client_id", length = 150)
-    private String clientId;
+    @Column(length = 1000)
+    private String description;
+
+    @Column(name = "storage_system", length = 150)
+    private String storageSystem;
 
     @Column(name = "secret_reference", length = 500)
-    private String secret;
+    private String secretReference;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "environment_id", nullable = false)
     private Environment environment;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "team_id")
+    private Team team;
+
+    @Column(name = "contact_email")
+    private String contactEmail;
+
     @Column(name = "expiration_date")
     private LocalDate expirationDate;
 
-    @Column(name = "change_reference", length = 50)
-    private String changeReference;
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private String status = "ACTIVE";
 
     @Column(length = 2000)
     private String notes;

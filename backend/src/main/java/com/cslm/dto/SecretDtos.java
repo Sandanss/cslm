@@ -11,20 +11,23 @@ public class SecretDtos {
 
     public record SecretResponse(
             Long id, String name,
-            String appServiceName, String clientId, String secret,
+            Long secretTypeId, String secretTypeName,
+            String description, String storageSystem, String secretReference,
             Long environmentId, String environmentName,
+            Long teamId, String teamName, String contactEmail,
             LocalDate expirationDate, Long daysRemaining, String semaphoreStatus,
-            String changeReference, String notes,
+            String status, String notes,
             List<CommonDtos.ApplicationSummary> applications,
             List<CommonDtos.DeploymentSummary> deployments,
             LocalDateTime createdAt, LocalDateTime updatedAt
     ) {}
 
     public record SecretRequest(
-            @NotBlank String name,
-            String appServiceName, String clientId, String secret,
+            @NotBlank String name, Long secretTypeId, String description,
+            String storageSystem, String secretReference,
             @NotNull Long environmentId,
-            LocalDate expirationDate, String changeReference, String notes,
+            Long teamId, String contactEmail,
+            LocalDate expirationDate, String status, String notes,
             List<Long> applicationIds
     ) {}
 }

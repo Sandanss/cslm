@@ -86,7 +86,6 @@ class CertificateLifecycleIntegrationTest {
                 "name", "it-test-cert",
                 "expirationDate", LocalDate.now().plusDays(15).toString(),
                 "environmentId", environmentId,
-                "owner", "Test Owner",
                 "contactEmail", "owner@example.com",
                 "applicationIds", List.of(applicationId));
         ResponseEntity<Map> certResponse = postJson("/api/certificates", certPayload);
@@ -119,7 +118,6 @@ class CertificateLifecycleIntegrationTest {
                 "name", "it-test-cert",
                 "expirationDate", LocalDate.now().plusDays(200).toString(),
                 "environmentId", environmentId,
-                "owner", "Test Owner",
                 "contactEmail", "owner@example.com");
         HttpHeaders headers = authHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -160,7 +158,6 @@ class CertificateLifecycleIntegrationTest {
                 "name", "dup-key-cert",
                 "expirationDate", LocalDate.now().plusDays(15).toString(),
                 "environmentId", environmentId,
-                "owner", "Test Owner",
                 "contactEmail", "owner@example.com",
                 "applicationIds", List.of(applicationId));
         Long certificateId = ((Number) postJson("/api/certificates", certPayload).getBody().get("id")).longValue();
@@ -172,7 +169,6 @@ class CertificateLifecycleIntegrationTest {
                 "name", "dup-key-cert",
                 "expirationDate", LocalDate.now().plusDays(200).toString(),
                 "environmentId", environmentId,
-                "owner", "Test Owner",
                 "contactEmail", "owner@example.com",
                 "applicationIds", List.of(applicationId));
         HttpHeaders headers = authHeaders();

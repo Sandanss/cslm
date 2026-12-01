@@ -56,30 +56,20 @@ public class ExpirationNotificationJob {
         int sent = 0;
         for (Certificate cert : certificateRepository.findAll()) {
             sent += processAsset(rules, "CERTIFICATE", AssetCategory.CERTIFICATE, cert.getId(), cert.getName(),
-                    cert.getExpirationDate(), cert.getEnvironment().getName(), cert.getOwner(), cert.getTeam(),
-                    cert.getContactEmail());
+                    cert.getExpirationDate(), cert.getEnvironment().getName(), cert.getTeam(), cert.getContactEmail());
         }
         for (Secret secret : secretRepository.findAll()) {
             if (secret.getExpirationDate() == null) {
                 continue;
             }
-            Application owningApp = primaryApplication(AssetCategory.SECRET, secret.getId());
             sent += processAsset(rules, "SECRET", AssetCategory.SECRET, secret.getId(), secret.getName(),
-                    secret.getExpirationDate(), secret.getEnvironment().getName(),
-                    owningApp == null ? null : owningApp.getOwner(), owningApp == null ? null : owningApp.getTeam(),
-                    owningApp == null ? null : owningApp.getOwnerEmail());
+                    secret.getExpirationDate(), secret.getEnvironment().getName(), secret.getTeam(), secret.getContactEmail());
         }
         log.info("Expiration notification job finished: {} email(s) sent", sent);
     }
 
-    private Application primaryApplication(AssetCategory assetType, Long assetId) {
-        List<ApplicationAsset> links = applicationAssetRepository.findByAssetTypeAndAssetId(assetType, assetId);
-        return links.stream().filter(ApplicationAsset::getIsPrimary).map(ApplicationAsset::getApplication).findFirst()
-                .orElseGet(() -> links.stream().map(ApplicationAsset::getApplication).findFirst().orElse(null));
-    }
-
     private int processAsset(List<NotificationRule> rules, String category, AssetCategory assetType, Long assetId,
-                              String name, java.time.LocalDate expirationDate, String environmentName, String owner,
+                              String name, java.time.LocalDate expirationDate, String environmentName,
                               Team team, String contactEmail) {
         if (expirationDate == null) {
             return 0;
@@ -100,7 +90,7 @@ public class ExpirationNotificationJob {
                     .map(d -> d.getDeploymentLocation().getName()).distinct().collect(Collectors.joining(", "));
 
             List<NotificationHistory> histories = notificationService.sendExpirationNotification(assetType, assetId,
-                    name, applicationNames, environmentName, owner, team, contactEmail, expirationDate, location, rule);
+                    name, applicationNames, environmentName, team, contactEmail, expirationDate, location, rule);
             sent += (int) histories.stream().filter(h -> "SENT".equals(h.getStatus())).count();
         }
         return sent;

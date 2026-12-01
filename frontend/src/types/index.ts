@@ -57,7 +57,6 @@ export interface Certificate {
   semaphoreStatus: SemaphoreStatus;
   environmentId: number;
   environmentName: string;
-  owner: string | null;
   teamId: number | null;
   teamName: string | null;
   contactEmail: string | null;
@@ -74,15 +73,20 @@ export interface Certificate {
 export interface Secret {
   id: number;
   name: string;
-  appServiceName: string | null;
-  clientId: string | null;
-  secret: string | null;
+  secretTypeId: number | null;
+  secretTypeName: string | null;
+  description: string | null;
+  storageSystem: string | null;
+  secretReference: string | null;
   environmentId: number;
   environmentName: string;
+  teamId: number | null;
+  teamName: string | null;
+  contactEmail: string | null;
   expirationDate: string | null;
   daysRemaining: number;
   semaphoreStatus: SemaphoreStatus;
-  changeReference: string | null;
+  status: string;
   notes: string | null;
   applications: ApplicationSummary[];
   deployments: DeploymentSummary[];
@@ -136,6 +140,15 @@ export interface Team {
   active: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TeamMember {
+  id: number;
+  username: string;
+  email: string;
+  fullName: string | null;
+  active: boolean;
+  roles: string[];
 }
 
 export interface AssetType {
@@ -222,7 +235,7 @@ export interface ExpiringAsset {
   name: string;
   applicationNames: string;
   environmentName: string;
-  owner: string | null;
+  teamName: string | null;
   expirationDate: string;
   daysRemaining: number;
   semaphoreStatus: SemaphoreStatus;
@@ -254,7 +267,7 @@ export interface User {
   fullName: string | null;
   active: boolean;
   roles: string[];
-  teams: Team[];
+  team: Team | null;
   createdAt: string;
   updatedAt: string;
 }

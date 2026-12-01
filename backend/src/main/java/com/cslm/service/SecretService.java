@@ -22,16 +22,18 @@ import java.util.List;
 public class SecretService {
 
     private final SecretRepository secretRepository;
+    private final AssetTypeRepository assetTypeRepository;
     private final EnvironmentRepository environmentRepository;
+    private final TeamRepository teamRepository;
     private final ApplicationRepository applicationRepository;
     private final ApplicationAssetRepository applicationAssetRepository;
     private final AssetDeploymentRepository assetDeploymentRepository;
     private final SemaphoreService semaphoreService;
     private final AuditService auditService;
 
-    public Page<SecretResponse> search(Long environmentId, Boolean production, Long applicationId, String search,
-                                        Pageable pageable) {
-        return secretRepository.search(environmentId, production, applicationId, search, pageable)
+    public Page<SecretResponse> search(Long environmentId, Boolean production, String status, Long typeId,
+                                        Long applicationId, String search, Pageable pageable) {
+        return secretRepository.search(environmentId, production, status, typeId, applicationId, search, pageable)
                 .map(this::toResponse);
     }
 
@@ -51,7 +53,7 @@ public class SecretService {
     public SecretResponse update(Long id, SecretRequest request) {
         Secret secret = getEntity(id);
         auditService.logFieldChange("Secret", id, "expirationDate", secret.getExpirationDate(), request.expirationDate());
-        auditService.logFieldChange("Secret", id, "changeReference", secret.getChangeReference(), request.changeReference());
+        auditService.logFieldChange("Secret", id, "status", secret.getStatus(), request.status());
         applyRequest(secret, request);
         secret = secretRepository.save(secret);
         if (request.applicationIds() != null) {
@@ -74,14 +76,24 @@ public class SecretService {
 
     private void applyRequest(Secret secret, SecretRequest request) {
         secret.setName(request.name());
-        secret.setAppServiceName(request.appServiceName());
-        secret.setClientId(request.clientId());
-        secret.setSecret(request.secret());
+        secret.setSecretType(request.secretTypeId() == null ? null :
+                assetTypeRepository.findById(request.secretTypeId())
+                        .orElseThrow(() -> ResourceNotFoundException.of("AssetType", request.secretTypeId())));
+        secret.setDescription(request.description());
+        secret.setStorageSystem(request.storageSystem());
+        secret.setSecretReference(request.secretReference());
         secret.setEnvironment(environmentRepository.findById(request.environmentId())
                 .orElseThrow(() -> ResourceNotFoundException.of("Environment", request.environmentId())));
+        secret.setTeam(request.teamId() == null ? null :
+                teamRepository.findById(request.teamId()).orElseThrow(() -> ResourceNotFoundException.of("Team", request.teamId())));
+        secret.setContactEmail(request.contactEmail());
         secret.setExpirationDate(request.expirationDate());
-        secret.setChangeReference(request.changeReference());
         secret.setNotes(request.notes());
+        if (request.status() != null) {
+            secret.setStatus(request.status());
+        } else if (secret.getStatus() == null) {
+            secret.setStatus("ACTIVE");
+        }
     }
 
     private void syncApplicationLinks(Long secretId, List<Long> applicationIds) {
@@ -114,10 +126,14 @@ public class SecretService {
 
         return new SecretResponse(
                 s.getId(), s.getName(),
-                s.getAppServiceName(), s.getClientId(), s.getSecret(),
+                s.getSecretType() == null ? null : s.getSecretType().getId(),
+                s.getSecretType() == null ? null : s.getSecretType().getName(),
+                s.getDescription(), s.getStorageSystem(), s.getSecretReference(),
                 s.getEnvironment().getId(), s.getEnvironment().getName(),
+                s.getTeam() == null ? null : s.getTeam().getId(),
+                s.getTeam() == null ? null : s.getTeam().getName(), s.getContactEmail(),
                 s.getExpirationDate(), semaphoreService.daysRemaining(s.getExpirationDate()),
                 semaphoreService.statusFor(s.getExpirationDate()).name(),
-                s.getChangeReference(), s.getNotes(), applications, deployments, s.getCreatedAt(), s.getUpdatedAt());
+                s.getStatus(), s.getNotes(), applications, deployments, s.getCreatedAt(), s.getUpdatedAt());
     }
 }

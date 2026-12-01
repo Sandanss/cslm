@@ -18,7 +18,7 @@ public class UserDtos {
             String fullName,
             Boolean active,
             Set<String> roles,
-            Set<TeamResponse> teams,
+            TeamResponse team,
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {}
@@ -29,7 +29,7 @@ public class UserDtos {
             String fullName,
             @NotBlank String password,
             @NotEmpty List<String> roles,
-            List<Long> teamIds
+            Long teamId
     ) {}
 
     public record UpdateUserRequest(
@@ -38,6 +38,6 @@ public class UserDtos {
             Boolean active,
             String password,
             List<String> roles,
-            List<Long> teamIds
+            Long teamId
     ) {}
 }

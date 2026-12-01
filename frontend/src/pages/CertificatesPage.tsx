@@ -106,7 +106,7 @@ export default function CertificatesPage() {
         <Grid container spacing={2}>
           <Grid item xs={12} sm={5}>
             <TextField
-              label="Buscar (nombre, CN, serial, propietario...)"
+              label="Buscar (nombre, CN, serial, correo de contacto...)"
               fullWidth
               size="small"
               value={search}
@@ -184,7 +184,7 @@ export default function CertificatesPage() {
                 <TableCell>Nombre</TableCell>
                 <TableCell>Aplicación(es)</TableCell>
                 <TableCell>Ambiente</TableCell>
-                <TableCell>Propietario</TableCell>
+                <TableCell>Equipo</TableCell>
                 <TableCell>Vencimiento</TableCell>
                 <TableCell>Días</TableCell>
                 <TableCell>Estado</TableCell>
@@ -215,7 +215,7 @@ export default function CertificatesPage() {
                       sx={{ ml: 1 }}
                     />
                   </TableCell>
-                  <TableCell>{c.owner || '-'}</TableCell>
+                  <TableCell>{c.teamName || '-'}</TableCell>
                   <TableCell>{c.expirationDate}</TableCell>
                   <TableCell>{c.daysRemaining}</TableCell>
                   <TableCell>

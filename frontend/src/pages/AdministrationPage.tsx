@@ -38,6 +38,7 @@ import {
   deleteNotificationRule,
   deleteTeam,
   deleteUser,
+  getMyTeamMembers,
   listAssetTypes,
   listDeploymentLocations,
   listLocationTypes,
@@ -53,7 +54,7 @@ import {
   updateTeam,
   updateUser,
 } from '../api/endpoints';
-import type { AssetType, DeploymentLocation, LocationType, NotificationRule, SystemSetting, Team, User } from '../types';
+import type { AssetType, DeploymentLocation, LocationType, NotificationRule, SystemSetting, Team, TeamMember, User } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { errorMessage } from '../api/client';
 import { assetCategoryLabel } from '../i18n';
@@ -62,17 +63,74 @@ function TabPanel({ value, index, children }: { value: number; index: number; ch
   return value === index ? <Box sx={{ pt: 2 }}>{children}</Box> : null;
 }
 
+function MyTeamTab() {
+  const [members, setMembers] = useState<TeamMember[] | null>(null);
+
+  useEffect(() => {
+    getMyTeamMembers().then(setMembers);
+  }, []);
+
+  if (members === null) {
+    return <Typography>Cargando...</Typography>;
+  }
+
+  if (members.length === 0) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        No perteneces a ningún equipo, o tu equipo no tiene otros miembros.
+      </Typography>
+    );
+  }
+
+  return (
+    <Box>
+      <Typography variant="subtitle1" gutterBottom>
+        Miembros de tu equipo
+      </Typography>
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell>Usuario</TableCell>
+            <TableCell>Nombre completo</TableCell>
+            <TableCell>Correo</TableCell>
+            <TableCell>Roles</TableCell>
+            <TableCell>Activo</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {members.map((u) => (
+            <TableRow key={u.id} hover>
+              <TableCell>{u.username}</TableCell>
+              <TableCell>{u.fullName || '-'}</TableCell>
+              <TableCell>{u.email}</TableCell>
+              <TableCell>{u.roles.join(', ')}</TableCell>
+              <TableCell>{u.active ? 'Sí' : 'No'}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Box>
+  );
+}
+
 function TeamsTab({ isAdmin }: { isAdmin: boolean }) {
   const [rows, setRows] = useState<Team[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Team | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [membersTeam, setMembersTeam] = useState<Team | null>(null);
 
   function load() {
     listTeams().then(setRows);
+    if (isAdmin) listUsers().then(setUsers);
   }
-  useEffect(load, []);
+  useEffect(load, [isAdmin]);
+
+  function membersOf(team: Team) {
+    return users.filter((u) => u.team?.id === team.id);
+  }
 
   function openNew() {
     setEditing(null);
@@ -107,6 +165,7 @@ function TeamsTab({ isAdmin }: { isAdmin: boolean }) {
             <TableCell>Nombre</TableCell>
             <TableCell>Descripción</TableCell>
             <TableCell>Activo</TableCell>
+            <TableCell>Miembros</TableCell>
             {isAdmin && <TableCell align="right">Acciones</TableCell>}
           </TableRow>
         </TableHead>
@@ -116,6 +175,15 @@ function TeamsTab({ isAdmin }: { isAdmin: boolean }) {
               <TableCell>{t.name}</TableCell>
               <TableCell>{t.description || '-'}</TableCell>
               <TableCell>{t.active ? 'Sí' : 'No'}</TableCell>
+              <TableCell>
+                {isAdmin ? (
+                  <Button size="small" onClick={() => setMembersTeam(t)}>
+                    {membersOf(t).length} {membersOf(t).length === 1 ? 'miembro' : 'miembros'}
+                  </Button>
+                ) : (
+                  '-'
+                )}
+              </TableCell>
               {isAdmin && (
                 <TableCell align="right">
                   <IconButton
@@ -149,6 +217,43 @@ function TeamsTab({ isAdmin }: { isAdmin: boolean }) {
           <Button variant="contained" disabled={!name} onClick={handleSave}>
             Guardar
           </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog open={!!membersTeam} onClose={() => setMembersTeam(null)} maxWidth="sm" fullWidth>
+        <DialogTitle>Miembros de {membersTeam?.name}</DialogTitle>
+        <DialogContent dividers>
+          {membersTeam && membersOf(membersTeam).length === 0 && (
+            <Typography variant="body2" color="text.secondary">
+              Este equipo no tiene miembros asignados.
+            </Typography>
+          )}
+          {membersTeam && membersOf(membersTeam).length > 0 && (
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Usuario</TableCell>
+                  <TableCell>Nombre completo</TableCell>
+                  <TableCell>Correo</TableCell>
+                  <TableCell>Roles</TableCell>
+                  <TableCell>Activo</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {membersOf(membersTeam).map((u) => (
+                  <TableRow key={u.id}>
+                    <TableCell>{u.username}</TableCell>
+                    <TableCell>{u.fullName || '-'}</TableCell>
+                    <TableCell>{u.email}</TableCell>
+                    <TableCell>{u.roles.join(', ')}</TableCell>
+                    <TableCell>{u.active ? 'Sí' : 'No'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setMembersTeam(null)}>Cerrar</Button>
         </DialogActions>
       </Dialog>
     </Box>
@@ -642,9 +747,9 @@ function UsersTab({ isAdmin }: { isAdmin: boolean }) {
     setError(null);
     try {
       if (editing) {
-        await updateUser(editing.id, { email: form.email, fullName: form.fullName, active: form.active, password: form.password || undefined, roles: form.roles, teamIds: form.teamIds || [] });
+        await updateUser(editing.id, { email: form.email, fullName: form.fullName, active: form.active, password: form.password || undefined, roles: form.roles, teamId: form.teamId || null });
       } else {
-        await createUser({ username: form.username, email: form.email, fullName: form.fullName, password: form.password, roles: form.roles || ['VIEWER'], teamIds: form.teamIds || [] });
+        await createUser({ username: form.username, email: form.email, fullName: form.fullName, password: form.password, roles: form.roles || ['VIEWER'], teamId: form.teamId || null });
       }
       setOpen(false);
       load();
@@ -660,7 +765,7 @@ function UsersTab({ isAdmin }: { isAdmin: boolean }) {
           startIcon={<AddIcon />}
           onClick={() => {
             setEditing(null);
-            setForm({ roles: ['VIEWER'], active: true, teamIds: [] });
+            setForm({ roles: ['VIEWER'], active: true, teamId: '' });
             setError(null);
             setOpen(true);
           }}
@@ -676,7 +781,7 @@ function UsersTab({ isAdmin }: { isAdmin: boolean }) {
             <TableCell>Correo</TableCell>
             <TableCell>Nombre completo</TableCell>
             <TableCell>Roles</TableCell>
-            <TableCell>Equipos</TableCell>
+            <TableCell>Equipo</TableCell>
             <TableCell>Activo</TableCell>
             {isAdmin && <TableCell align="right">Acciones</TableCell>}
           </TableRow>
@@ -688,7 +793,7 @@ function UsersTab({ isAdmin }: { isAdmin: boolean }) {
               <TableCell>{u.email}</TableCell>
               <TableCell>{u.fullName || '-'}</TableCell>
               <TableCell>{u.roles.join(', ')}</TableCell>
-              <TableCell>{(u.teams || []).map((t) => t.name).join(', ') || '-'}</TableCell>
+              <TableCell>{u.team?.name || '-'}</TableCell>
               <TableCell>{u.active ? 'Sí' : 'No'}</TableCell>
               {isAdmin && (
                 <TableCell align="right">
@@ -696,7 +801,7 @@ function UsersTab({ isAdmin }: { isAdmin: boolean }) {
                     size="small"
                     onClick={() => {
                       setEditing(u);
-                      setForm({ ...u, password: '', teamIds: (u.teams || []).map((t) => t.id) });
+                      setForm({ ...u, password: '', teamId: u.team?.id || '' });
                       setError(null);
                       setOpen(true);
                     }}
@@ -749,12 +854,12 @@ function UsersTab({ isAdmin }: { isAdmin: boolean }) {
           </TextField>
           <TextField
             select
-            label="Equipos"
+            label="Equipo"
             helperText="Las notificaciones dirigidas al equipo se envían a todos sus miembros"
-            SelectProps={{ multiple: true }}
-            value={form.teamIds || []}
-            onChange={(e) => setForm((f: any) => ({ ...f, teamIds: e.target.value }))}
+            value={form.teamId || ''}
+            onChange={(e) => setForm((f: any) => ({ ...f, teamId: e.target.value }))}
           >
+            <MenuItem value="">(ninguno)</MenuItem>
             {teams.map((t) => (
               <MenuItem key={t.id} value={t.id}>
                 {t.name}
@@ -776,7 +881,19 @@ function UsersTab({ isAdmin }: { isAdmin: boolean }) {
 export default function AdministrationPage() {
   const { hasRole } = useAuth();
   const isAdmin = hasRole('ADMIN');
+  // OPERATOR loses visibility into Usuarios, Reglas de notificación and Umbrales del
+  // semáforo; its "Equipos" tab shows only its own team's roster instead of all teams.
+  const isOperatorOnly = hasRole('OPERATOR') && !isAdmin;
   const [tab, setTab] = useState(0);
+
+  const sections = [
+    { label: 'Equipos', content: isOperatorOnly ? <MyTeamTab /> : <TeamsTab isAdmin={isAdmin} /> },
+    { label: 'Tipos de activo', content: <AssetTypesTab isAdmin={isAdmin} /> },
+    { label: 'Ubicaciones', content: <LocationTypesAndLocationsTab isAdmin={isAdmin} /> },
+    ...(isOperatorOnly ? [] : [{ label: 'Reglas de notificación', content: <NotificationRulesTab isAdmin={isAdmin} /> }]),
+    ...(isOperatorOnly ? [] : [{ label: 'Umbrales del semáforo', content: <SettingsTab isAdmin={isAdmin} /> }]),
+    ...(isOperatorOnly ? [] : [{ label: 'Usuarios', content: <UsersTab isAdmin={isAdmin} /> }]),
+  ];
 
   return (
     <Box>
@@ -785,31 +902,15 @@ export default function AdministrationPage() {
       </Typography>
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">
-          <Tab label="Equipos" />
-          <Tab label="Tipos de activo" />
-          <Tab label="Ubicaciones" />
-          <Tab label="Reglas de notificación" />
-          <Tab label="Umbrales del semáforo" />
-          <Tab label="Usuarios" />
+          {sections.map((s) => (
+            <Tab key={s.label} label={s.label} />
+          ))}
         </Tabs>
-        <TabPanel value={tab} index={0}>
-          <TeamsTab isAdmin={isAdmin} />
-        </TabPanel>
-        <TabPanel value={tab} index={1}>
-          <AssetTypesTab isAdmin={isAdmin} />
-        </TabPanel>
-        <TabPanel value={tab} index={2}>
-          <LocationTypesAndLocationsTab isAdmin={isAdmin} />
-        </TabPanel>
-        <TabPanel value={tab} index={3}>
-          <NotificationRulesTab isAdmin={isAdmin} />
-        </TabPanel>
-        <TabPanel value={tab} index={4}>
-          <SettingsTab isAdmin={isAdmin} />
-        </TabPanel>
-        <TabPanel value={tab} index={5}>
-          <UsersTab isAdmin={isAdmin} />
-        </TabPanel>
+        {sections.map((s, i) => (
+          <TabPanel key={s.label} value={tab} index={i}>
+            {s.content}
+          </TabPanel>
+        ))}
       </Paper>
     </Box>
   );
