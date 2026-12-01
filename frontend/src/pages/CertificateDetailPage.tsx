@@ -16,7 +16,6 @@ import {
 import type { AssetType, Certificate, Environment, Team } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import CertificateFormDialog from '../components/CertificateFormDialog';
-import DeploymentsPanel from '../components/DeploymentsPanel';
 import { useAuth } from '../contexts/AuthContext';
 import { statusLabel } from '../i18n';
 
@@ -124,7 +123,14 @@ export default function CertificateDetailPage() {
             <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1, mb: 2 }}>
               {cert.applications.length === 0 && <Typography variant="body2">Sin aplicaciones vinculadas</Typography>}
               {cert.applications.map((a) => (
-                <Chip key={a.id} label={a.name} size="small" component={RouterLink} to={`/applications/${a.id}`} clickable />
+                <Chip
+                  key={a.id}
+                  label={a.locationTypeName ? `${a.name} · ${a.locationTypeName}` : a.name}
+                  size="small"
+                  component={RouterLink}
+                  to={`/applications/${a.id}`}
+                  clickable
+                />
               ))}
             </Stack>
             <Field label="Observaciones" value={cert.notes} />
@@ -145,10 +151,6 @@ export default function CertificateDetailPage() {
             )}
           </Grid>
         </Grid>
-      </Paper>
-
-      <Paper variant="outlined" sx={{ p: 3 }}>
-        <DeploymentsPanel assetType="CERTIFICATE" assetId={cert.id} />
       </Paper>
 
       <CertificateFormDialog

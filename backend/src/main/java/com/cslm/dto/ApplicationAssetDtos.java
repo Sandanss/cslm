@@ -9,6 +9,7 @@ public class ApplicationAssetDtos {
             @NotNull Long applicationId,
             @NotBlank String assetType, // CERTIFICATE | SECRET
             @NotNull Long assetId,
+            Long locationTypeId,
             Boolean isPrimary
     ) {}
 }

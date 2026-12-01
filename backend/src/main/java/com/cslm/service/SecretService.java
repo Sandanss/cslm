@@ -2,8 +2,8 @@ package com.cslm.service;
 
 import com.cslm.audit.AuditService;
 import com.cslm.domain.*;
+import com.cslm.dto.CommonDtos.ApplicationLinkRequest;
 import com.cslm.dto.CommonDtos.ApplicationSummary;
-import com.cslm.dto.CommonDtos.DeploymentSummary;
 import com.cslm.dto.SecretDtos.SecretRequest;
 import com.cslm.dto.SecretDtos.SecretResponse;
 import com.cslm.exception.ResourceNotFoundException;
@@ -27,7 +27,7 @@ public class SecretService {
     private final TeamRepository teamRepository;
     private final ApplicationRepository applicationRepository;
     private final ApplicationAssetRepository applicationAssetRepository;
-    private final AssetDeploymentRepository assetDeploymentRepository;
+    private final LocationTypeRepository locationTypeRepository;
     private final SemaphoreService semaphoreService;
     private final AuditService auditService;
 
@@ -46,7 +46,7 @@ public class SecretService {
         applyRequest(secret, request);
         secret = secretRepository.save(secret);
         auditService.logCreate("Secret", secret.getId());
-        syncApplicationLinks(secret.getId(), request.applicationIds());
+        syncApplicationLinks(secret.getId(), request.applicationLinks());
         return toResponse(getEntity(secret.getId()));
     }
 
@@ -56,8 +56,8 @@ public class SecretService {
         auditService.logFieldChange("Secret", id, "status", secret.getStatus(), request.status());
         applyRequest(secret, request);
         secret = secretRepository.save(secret);
-        if (request.applicationIds() != null) {
-            syncApplicationLinks(secret.getId(), request.applicationIds());
+        if (request.applicationLinks() != null) {
+            syncApplicationLinks(secret.getId(), request.applicationLinks());
         }
         return toResponse(getEntity(secret.getId()));
     }
@@ -65,7 +65,6 @@ public class SecretService {
     public void delete(Long id) {
         Secret secret = getEntity(id);
         applicationAssetRepository.deleteByAssetTypeAndAssetId(AssetCategory.SECRET, id);
-        assetDeploymentRepository.deleteByAssetTypeAndAssetId(AssetCategory.SECRET, id);
         secretRepository.delete(secret);
         auditService.logDelete("Secret", id);
     }
@@ -96,32 +95,33 @@ public class SecretService {
         }
     }
 
-    private void syncApplicationLinks(Long secretId, List<Long> applicationIds) {
-        if (applicationIds == null) {
+    private void syncApplicationLinks(Long secretId, List<ApplicationLinkRequest> applicationLinks) {
+        if (applicationLinks == null) {
             return;
         }
         applicationAssetRepository.deleteByAssetTypeAndAssetId(AssetCategory.SECRET, secretId);
         applicationAssetRepository.flush();
-        for (Long appId : applicationIds) {
-            var app = applicationRepository.findById(appId).orElseThrow(() -> ResourceNotFoundException.of("Application", appId));
+        for (ApplicationLinkRequest linkReq : applicationLinks) {
+            var app = applicationRepository.findById(linkReq.applicationId())
+                    .orElseThrow(() -> ResourceNotFoundException.of("Application", linkReq.applicationId()));
+            var locationType = linkReq.locationTypeId() == null ? null :
+                    locationTypeRepository.findById(linkReq.locationTypeId())
+                            .orElseThrow(() -> ResourceNotFoundException.of("LocationType", linkReq.locationTypeId()));
             applicationAssetRepository.save(ApplicationAsset.builder()
-                    .application(app).assetType(AssetCategory.SECRET).assetId(secretId).isPrimary(true).build());
+                    .application(app).assetType(AssetCategory.SECRET).assetId(secretId)
+                    .locationType(locationType)
+                    .isPrimary(linkReq.isPrimary() == null || linkReq.isPrimary())
+                    .build());
         }
     }
 
     private SecretResponse toResponse(Secret s) {
         List<ApplicationSummary> applications = applicationAssetRepository
                 .findByAssetTypeAndAssetId(AssetCategory.SECRET, s.getId()).stream()
-                .map(aa -> new ApplicationSummary(aa.getApplication().getId(), aa.getApplication().getName(), aa.getApplication().getCode()))
-                .toList();
-
-        List<DeploymentSummary> deployments = assetDeploymentRepository
-                .findByAssetTypeAndAssetId(AssetCategory.SECRET, s.getId()).stream()
-                .map(d -> new DeploymentSummary(d.getId(), d.getDeploymentLocation().getId(), d.getDeploymentLocation().getName(),
-                        d.getDeploymentLocation().getLocationType().getCode(), d.getDeploymentLocation().getCluster(),
-                        d.getDeploymentLocation().getNamespace(), d.getReference(),
-                        d.getApplication() == null ? null : d.getApplication().getId(),
-                        d.getApplication() == null ? null : d.getApplication().getName()))
+                .map(aa -> new ApplicationSummary(aa.getApplication().getId(), aa.getApplication().getName(), aa.getApplication().getCode(),
+                        aa.getLocationType() == null ? null : aa.getLocationType().getId(),
+                        aa.getLocationType() == null ? null : aa.getLocationType().getName(),
+                        aa.getIsPrimary()))
                 .toList();
 
         return new SecretResponse(
@@ -134,6 +134,6 @@ public class SecretService {
                 s.getTeam() == null ? null : s.getTeam().getName(), s.getContactEmail(),
                 s.getExpirationDate(), semaphoreService.daysRemaining(s.getExpirationDate()),
                 semaphoreService.statusFor(s.getExpirationDate()).name(),
-                s.getStatus(), s.getNotes(), applications, deployments, s.getCreatedAt(), s.getUpdatedAt());
+                s.getStatus(), s.getNotes(), applications, s.getCreatedAt(), s.getUpdatedAt());
     }
 }

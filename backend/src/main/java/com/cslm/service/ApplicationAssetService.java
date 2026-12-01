@@ -7,9 +7,11 @@ import com.cslm.domain.AssetCategory;
 import com.cslm.dto.ApplicationAssetDtos.LinkAssetRequest;
 import com.cslm.exception.BadRequestException;
 import com.cslm.exception.ResourceNotFoundException;
+import com.cslm.domain.LocationType;
 import com.cslm.repository.ApplicationAssetRepository;
 import com.cslm.repository.ApplicationRepository;
 import com.cslm.repository.CertificateRepository;
+import com.cslm.repository.LocationTypeRepository;
 import com.cslm.repository.SecretRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,6 +26,7 @@ public class ApplicationAssetService {
     private final ApplicationRepository applicationRepository;
     private final CertificateRepository certificateRepository;
     private final SecretRepository secretRepository;
+    private final LocationTypeRepository locationTypeRepository;
     private final AuditService auditService;
 
     public void link(LinkAssetRequest request) {
@@ -36,10 +39,15 @@ public class ApplicationAssetService {
             throw new BadRequestException("This asset is already linked to the application");
         }
 
+        LocationType locationType = request.locationTypeId() == null ? null :
+                locationTypeRepository.findById(request.locationTypeId())
+                        .orElseThrow(() -> ResourceNotFoundException.of("LocationType", request.locationTypeId()));
+
         ApplicationAsset link = ApplicationAsset.builder()
                 .application(app)
                 .assetType(type)
                 .assetId(request.assetId())
+                .locationType(locationType)
                 .isPrimary(request.isPrimary() == null || request.isPrimary())
                 .build();
         applicationAssetRepository.save(link);

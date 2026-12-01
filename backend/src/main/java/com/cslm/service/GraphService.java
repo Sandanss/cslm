@@ -23,7 +23,6 @@ public class GraphService {
     private final SecretRepository secretRepository;
     private final ApplicationRepository applicationRepository;
     private final ApplicationAssetRepository applicationAssetRepository;
-    private final AssetDeploymentRepository assetDeploymentRepository;
     private final SemaphoreService semaphoreService;
 
     public GraphResponse certificateDependencies(Long certificateId) {
@@ -65,23 +64,18 @@ public class GraphService {
                     "code", app.getCode(), "criticality", app.getCriticality()
             )));
             edges.add(new GraphEdge(rootNodeId + "-" + appNodeId, rootNodeId, appNodeId, "used by"));
+
+            LocationType locationType = link.getLocationType();
+            if (locationType != null) {
+                String locNodeId = "loc-" + appNodeId + "-" + locationType.getId();
+                nodes.add(new GraphNode(locNodeId, locationType.getName(), "LOCATION", Map.of("code", locationType.getCode())));
+                edges.add(new GraphEdge(appNodeId + "-" + locNodeId, appNodeId, locNodeId, "located at"));
+            }
         }
 
         String envNodeId = "env-" + environment.getId();
         nodes.add(new GraphNode(envNodeId, environment.getName(), "ENVIRONMENT", Map.of("code", environment.getCode())));
         edges.add(new GraphEdge(rootNodeId + "-" + envNodeId, rootNodeId, envNodeId, "in"));
-
-        for (AssetDeployment deployment : assetDeploymentRepository.findByAssetTypeAndAssetId(category, assetId)) {
-            DeploymentLocation loc = deployment.getDeploymentLocation();
-            String locNodeId = "loc-" + loc.getId();
-            nodes.add(new GraphNode(locNodeId, loc.getName(), "LOCATION", Map.of(
-                    "type", loc.getLocationType().getCode(),
-                    "cluster", loc.getCluster() == null ? "" : loc.getCluster(),
-                    "namespace", loc.getNamespace() == null ? "" : loc.getNamespace(),
-                    "reference", deployment.getReference() == null ? "" : deployment.getReference()
-            )));
-            edges.add(new GraphEdge(envNodeId + "-" + locNodeId, envNodeId, locNodeId, "deployed on"));
-        }
 
         return new GraphResponse(dedupeNodes(nodes), edges);
     }
@@ -113,6 +107,7 @@ public class GraphService {
                             "expirationDate", cert.getExpirationDate().toString()
                     )));
                     edges.add(new GraphEdge(envNodeId + "-" + certNodeId, envNodeId, certNodeId, "certificate"));
+                    addLocationNodeOnce(nodes, edges, certNodeId, link.getLocationType());
                 });
             } else {
                 secretRepository.findById(link.getAssetId()).ifPresent(secret -> {
@@ -129,11 +124,21 @@ public class GraphService {
                             "expirationDate", secret.getExpirationDate() == null ? "" : secret.getExpirationDate().toString()
                     )));
                     edges.add(new GraphEdge(envNodeId + "-" + secretNodeId, envNodeId, secretNodeId, "secret"));
+                    addLocationNodeOnce(nodes, edges, secretNodeId, link.getLocationType());
                 });
             }
         }
 
         return new GraphResponse(dedupeNodes(nodes), edges);
+    }
+
+    private void addLocationNodeOnce(List<GraphNode> nodes, List<GraphEdge> edges, String assetNodeId, LocationType locationType) {
+        if (locationType == null) {
+            return;
+        }
+        String locNodeId = "loc-" + assetNodeId + "-" + locationType.getId();
+        nodes.add(new GraphNode(locNodeId, locationType.getName(), "LOCATION", Map.of("code", locationType.getCode())));
+        edges.add(new GraphEdge(assetNodeId + "-" + locNodeId, assetNodeId, locNodeId, "located at"));
     }
 
     private void addEnvironmentNodeOnce(List<GraphNode> nodes, String envNodeId, Environment environment) {

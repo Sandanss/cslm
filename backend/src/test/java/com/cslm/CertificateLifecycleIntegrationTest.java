@@ -87,7 +87,7 @@ class CertificateLifecycleIntegrationTest {
                 "expirationDate", LocalDate.now().plusDays(15).toString(),
                 "environmentId", environmentId,
                 "contactEmail", "owner@example.com",
-                "applicationIds", List.of(applicationId));
+                "applicationLinks", List.of(Map.of("applicationId", applicationId)));
         ResponseEntity<Map> certResponse = postJson("/api/certificates", certPayload);
         assertThat(certResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         Long certificateId = ((Number) certResponse.getBody().get("id")).longValue();
@@ -159,7 +159,7 @@ class CertificateLifecycleIntegrationTest {
                 "expirationDate", LocalDate.now().plusDays(15).toString(),
                 "environmentId", environmentId,
                 "contactEmail", "owner@example.com",
-                "applicationIds", List.of(applicationId));
+                "applicationLinks", List.of(Map.of("applicationId", applicationId)));
         Long certificateId = ((Number) postJson("/api/certificates", certPayload).getBody().get("id")).longValue();
 
         // Re-sending the same application link on update used to fail with a duplicate-key
@@ -170,7 +170,7 @@ class CertificateLifecycleIntegrationTest {
                 "expirationDate", LocalDate.now().plusDays(200).toString(),
                 "environmentId", environmentId,
                 "contactEmail", "owner@example.com",
-                "applicationIds", List.of(applicationId));
+                "applicationLinks", List.of(Map.of("applicationId", applicationId)));
         HttpHeaders headers = authHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         ResponseEntity<Map> updateResponse = restTemplate.exchange(

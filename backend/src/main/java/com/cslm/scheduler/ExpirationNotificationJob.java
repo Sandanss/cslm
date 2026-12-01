@@ -2,7 +2,6 @@ package com.cslm.scheduler;
 
 import com.cslm.domain.*;
 import com.cslm.repository.ApplicationAssetRepository;
-import com.cslm.repository.AssetDeploymentRepository;
 import com.cslm.repository.CertificateRepository;
 import com.cslm.repository.NotificationRuleRepository;
 import com.cslm.repository.SecretRepository;
@@ -34,7 +33,6 @@ public class ExpirationNotificationJob {
     private final SecretRepository secretRepository;
     private final NotificationRuleRepository notificationRuleRepository;
     private final ApplicationAssetRepository applicationAssetRepository;
-    private final AssetDeploymentRepository assetDeploymentRepository;
     private final NotificationService notificationService;
     private final SemaphoreService semaphoreService;
 
@@ -86,8 +84,9 @@ public class ExpirationNotificationJob {
             }
             String applicationNames = applicationAssetRepository.findByAssetTypeAndAssetId(assetType, assetId).stream()
                     .map(aa -> aa.getApplication().getName()).distinct().collect(Collectors.joining(", "));
-            String location = assetDeploymentRepository.findByAssetTypeAndAssetId(assetType, assetId).stream()
-                    .map(d -> d.getDeploymentLocation().getName()).distinct().collect(Collectors.joining(", "));
+            String location = applicationAssetRepository.findByAssetTypeAndAssetId(assetType, assetId).stream()
+                    .filter(aa -> aa.getLocationType() != null)
+                    .map(aa -> aa.getLocationType().getName()).distinct().collect(Collectors.joining(", "));
 
             List<NotificationHistory> histories = notificationService.sendExpirationNotification(assetType, assetId,
                     name, applicationNames, environmentName, team, contactEmail, expirationDate, location, rule);

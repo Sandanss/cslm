@@ -27,34 +27,30 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import {
   createAssetType,
-  createDeploymentLocation,
   createLocationType,
   createNotificationRule,
   createTeam,
   createUser,
   deleteAssetType,
-  deleteDeploymentLocation,
   deleteLocationType,
   deleteNotificationRule,
   deleteTeam,
   deleteUser,
   getMyTeamMembers,
   listAssetTypes,
-  listDeploymentLocations,
   listLocationTypes,
   listNotificationRules,
   listSystemSettings,
   listTeams,
   listUsers,
   updateAssetType,
-  updateDeploymentLocation,
   updateLocationType,
   updateNotificationRule,
   updateSystemSetting,
   updateTeam,
   updateUser,
 } from '../api/endpoints';
-import type { AssetType, DeploymentLocation, LocationType, NotificationRule, SystemSetting, Team, TeamMember, User } from '../types';
+import type { AssetType, LocationType, NotificationRule, SystemSetting, Team, TeamMember, User } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { errorMessage } from '../api/client';
 import { assetCategoryLabel } from '../i18n';
@@ -361,19 +357,14 @@ function AssetTypesTab({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
-function LocationTypesAndLocationsTab({ isAdmin }: { isAdmin: boolean }) {
+function LocationTypesTab({ isAdmin }: { isAdmin: boolean }) {
   const [types, setTypes] = useState<LocationType[]>([]);
-  const [locations, setLocations] = useState<DeploymentLocation[]>([]);
   const [typeOpen, setTypeOpen] = useState(false);
   const [typeForm, setTypeForm] = useState<Record<string, any>>({});
   const [editingType, setEditingType] = useState<LocationType | null>(null);
-  const [locOpen, setLocOpen] = useState(false);
-  const [locForm, setLocForm] = useState<Record<string, any>>({});
-  const [editingLoc, setEditingLoc] = useState<DeploymentLocation | null>(null);
 
   function load() {
     listLocationTypes().then(setTypes);
-    listDeploymentLocations().then(setLocations);
   }
   useEffect(load, []);
 
@@ -381,12 +372,6 @@ function LocationTypesAndLocationsTab({ isAdmin }: { isAdmin: boolean }) {
     if (editingType) await updateLocationType(editingType.id, typeForm);
     else await createLocationType(typeForm);
     setTypeOpen(false);
-    load();
-  }
-  async function saveLocation() {
-    if (editingLoc) await updateDeploymentLocation(editingLoc.id, locForm);
-    else await createDeploymentLocation(locForm);
-    setLocOpen(false);
     load();
   }
 
@@ -450,68 +435,6 @@ function LocationTypesAndLocationsTab({ isAdmin }: { isAdmin: boolean }) {
         </TableBody>
       </Table>
 
-      <Typography variant="subtitle1" gutterBottom>
-        Ubicaciones de despliegue
-      </Typography>
-      {isAdmin && (
-        <Button
-          startIcon={<AddIcon />}
-          onClick={() => {
-            setEditingLoc(null);
-            setLocForm({ active: true });
-            setLocOpen(true);
-          }}
-          sx={{ mb: 1 }}
-        >
-          Nueva ubicación
-        </Button>
-      )}
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            <TableCell>Nombre</TableCell>
-            <TableCell>Tipo</TableCell>
-            <TableCell>Cluster</TableCell>
-            <TableCell>Namespace</TableCell>
-            {isAdmin && <TableCell align="right">Acciones</TableCell>}
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {locations.map((l) => (
-            <TableRow key={l.id} hover>
-              <TableCell>{l.name}</TableCell>
-              <TableCell>{l.locationTypeName}</TableCell>
-              <TableCell>{l.cluster || '-'}</TableCell>
-              <TableCell>{l.namespace || '-'}</TableCell>
-              {isAdmin && (
-                <TableCell align="right">
-                  <IconButton
-                    size="small"
-                    onClick={() => {
-                      setEditingLoc(l);
-                      setLocForm({ ...l });
-                      setLocOpen(true);
-                    }}
-                  >
-                    <EditIcon fontSize="small" />
-                  </IconButton>
-                  <IconButton
-                    size="small"
-                    onClick={async () => {
-                      if (!window.confirm('¿Eliminar esta ubicación de despliegue?')) return;
-                      await deleteDeploymentLocation(l.id);
-                      load();
-                    }}
-                  >
-                    <DeleteIcon fontSize="small" />
-                  </IconButton>
-                </TableCell>
-              )}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-
       <Dialog open={typeOpen} onClose={() => setTypeOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle>{editingType ? 'Editar tipo de ubicación' : 'Nuevo tipo de ubicación'}</DialogTitle>
         <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 2 }}>
@@ -521,33 +444,6 @@ function LocationTypesAndLocationsTab({ isAdmin }: { isAdmin: boolean }) {
         <DialogActions>
           <Button onClick={() => setTypeOpen(false)}>Cancelar</Button>
           <Button variant="contained" disabled={!typeForm.code || !typeForm.name} onClick={saveType}>
-            Guardar
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={locOpen} onClose={() => setLocOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>{editingLoc ? 'Editar ubicación' : 'Nueva ubicación'}</DialogTitle>
-        <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 2 }}>
-          <TextField label="Nombre" value={locForm.name || ''} onChange={(e) => setLocForm((f: any) => ({ ...f, name: e.target.value }))} />
-          <TextField
-            select
-            label="Tipo"
-            value={locForm.locationTypeId || ''}
-            onChange={(e) => setLocForm((f: any) => ({ ...f, locationTypeId: e.target.value }))}
-          >
-            {types.map((t) => (
-              <MenuItem key={t.id} value={t.id}>
-                {t.name}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField label="Cluster" value={locForm.cluster || ''} onChange={(e) => setLocForm((f: any) => ({ ...f, cluster: e.target.value }))} />
-          <TextField label="Namespace" value={locForm.namespace || ''} onChange={(e) => setLocForm((f: any) => ({ ...f, namespace: e.target.value }))} />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setLocOpen(false)}>Cancelar</Button>
-          <Button variant="contained" disabled={!locForm.name || !locForm.locationTypeId} onClick={saveLocation}>
             Guardar
           </Button>
         </DialogActions>
@@ -889,7 +785,7 @@ export default function AdministrationPage() {
   const sections = [
     { label: 'Equipos', content: isOperatorOnly ? <MyTeamTab /> : <TeamsTab isAdmin={isAdmin} /> },
     { label: 'Tipos de activo', content: <AssetTypesTab isAdmin={isAdmin} /> },
-    { label: 'Ubicaciones', content: <LocationTypesAndLocationsTab isAdmin={isAdmin} /> },
+    { label: 'Ubicaciones', content: <LocationTypesTab isAdmin={isAdmin} /> },
     ...(isOperatorOnly ? [] : [{ label: 'Reglas de notificación', content: <NotificationRulesTab isAdmin={isAdmin} /> }]),
     ...(isOperatorOnly ? [] : [{ label: 'Umbrales del semáforo', content: <SettingsTab isAdmin={isAdmin} /> }]),
     ...(isOperatorOnly ? [] : [{ label: 'Usuarios', content: <UsersTab isAdmin={isAdmin} /> }]),

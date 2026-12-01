@@ -65,7 +65,8 @@ INSERT INTO asset_types (category, code, name, description, active) VALUES
     ('SECRET', 'OAUTH_CLIENT_SECRET', 'OAuth Client Secret', 'OAuth2/OIDC client secret', TRUE);
 
 -- ---------------------------------------------------------------------
--- Deployment location types & locations (configurable)
+-- Location types (configurable catalog; parameterizes where an asset can be
+-- located within an application - see application_assets.location_type_id below)
 -- ---------------------------------------------------------------------
 INSERT INTO location_types (code, name, description, active) VALUES
     ('KUBERNETES', 'Kubernetes', 'Kubernetes cluster', TRUE),
@@ -79,23 +80,6 @@ INSERT INTO location_types (code, name, description, active) VALUES
     ('DATABASE', 'Database', 'Database server/service', TRUE),
     ('CLOUD_SERVICE', 'Cloud Service', 'Managed cloud service', TRUE),
     ('OTHER', 'Other', 'Other/unclassified location', TRUE);
-
-INSERT INTO deployment_locations (name, location_type_id, cluster, namespace, description, active)
-SELECT 'OCP-PROD-01', lt.id, 'OCP-PROD-01', 'corporate-banking', 'Production OpenShift cluster', TRUE FROM location_types lt WHERE lt.code = 'OPENSHIFT';
-INSERT INTO deployment_locations (name, location_type_id, cluster, namespace, description, active)
-SELECT 'OCP-QA-01', lt.id, 'OCP-QA-01', 'corporate-banking-qa', 'QA OpenShift cluster', TRUE FROM location_types lt WHERE lt.code = 'OPENSHIFT';
-INSERT INTO deployment_locations (name, location_type_id, cluster, namespace, description, active)
-SELECT 'AKS-PROD-01', lt.id, 'AKS-PROD-01', 'payments', 'Production AKS cluster for payments', TRUE FROM location_types lt WHERE lt.code = 'KUBERNETES';
-INSERT INTO deployment_locations (name, location_type_id, cluster, namespace, description, active)
-SELECT 'F5-DMZ-01', lt.id, NULL, NULL, 'DMZ-facing F5 pair', TRUE FROM location_types lt WHERE lt.code = 'F5';
-INSERT INTO deployment_locations (name, location_type_id, cluster, namespace, description, active)
-SELECT 'LB-PROD-01', lt.id, NULL, NULL, 'Production load balancer', TRUE FROM location_types lt WHERE lt.code = 'LOAD_BALANCER';
-INSERT INTO deployment_locations (name, location_type_id, cluster, namespace, description, active)
-SELECT 'VM-TREASURY-LEGACY-01', lt.id, NULL, NULL, 'Legacy treasury VM', TRUE FROM location_types lt WHERE lt.code = 'VM';
-INSERT INTO deployment_locations (name, location_type_id, cluster, namespace, description, active)
-SELECT 'APIGW-PROD', lt.id, NULL, NULL, 'Production API gateway', TRUE FROM location_types lt WHERE lt.code = 'API_GATEWAY';
-INSERT INTO deployment_locations (name, location_type_id, cluster, namespace, description, active)
-SELECT 'RDS-PROD', lt.id, NULL, NULL, 'Production managed database', TRUE FROM location_types lt WHERE lt.code = 'DATABASE';
 
 -- ---------------------------------------------------------------------
 -- Applications
@@ -184,88 +168,56 @@ SELECT 'corporate-encryption-key', st.id, 'Field-level encryption key for PII da
 FROM asset_types st, environments e, teams t WHERE st.category='SECRET' AND st.code='ENCRYPTION_KEY' AND e.code='LAB_PROYECTOS' AND t.name='Core Banking';
 
 -- ---------------------------------------------------------------------
--- Application <-> Asset associations
+-- Application <-> Asset associations.
+-- location_type_id (looked up from location_types above) records where the
+-- certificate/secret is actually located *within that application*.
 -- ---------------------------------------------------------------------
-INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
-SELECT a.id, 'CERTIFICATE', c.id, TRUE FROM applications a, certificates c WHERE a.code='CORP-BANK' AND c.name='api-prod';
-INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
-SELECT a.id, 'CERTIFICATE', c.id, TRUE FROM applications a, certificates c WHERE a.code='CORP-BANK' AND c.name='corporate-prod';
-INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
-SELECT a.id, 'CERTIFICATE', c.id, TRUE FROM applications a, certificates c WHERE a.code='CORP-BANK' AND c.name='corporate-qa';
+INSERT INTO application_assets (application_id, asset_type, asset_id, location_type_id, is_primary)
+SELECT a.id, 'CERTIFICATE', c.id, lt.id, TRUE FROM applications a, certificates c, location_types lt
+WHERE a.code='CORP-BANK' AND c.name='api-prod' AND lt.code='OPENSHIFT';
+INSERT INTO application_assets (application_id, asset_type, asset_id, location_type_id, is_primary)
+SELECT a.id, 'CERTIFICATE', c.id, lt.id, TRUE FROM applications a, certificates c, location_types lt
+WHERE a.code='CORP-BANK' AND c.name='corporate-prod' AND lt.code='F5';
+INSERT INTO application_assets (application_id, asset_type, asset_id, location_type_id, is_primary)
+SELECT a.id, 'CERTIFICATE', c.id, lt.id, TRUE FROM applications a, certificates c, location_types lt
+WHERE a.code='CORP-BANK' AND c.name='corporate-qa' AND lt.code='OPENSHIFT';
 INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
 SELECT a.id, 'CERTIFICATE', c.id, TRUE FROM applications a, certificates c WHERE a.code='CORP-BANK' AND c.name='corporate-dev';
--- api-prod is shared between Corporate Banking and Payments (demonstrates N:M)
+-- api-prod is shared between Corporate Banking and Payments (demonstrates N:M);
+-- its location within Payments has not been registered yet.
 INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
 SELECT a.id, 'CERTIFICATE', c.id, FALSE FROM applications a, certificates c WHERE a.code='PAYMENTS' AND c.name='api-prod';
 
-INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
-SELECT a.id, 'CERTIFICATE', c.id, TRUE FROM applications a, certificates c WHERE a.code='MOB-BANK' AND c.name='mobile-prod';
+INSERT INTO application_assets (application_id, asset_type, asset_id, location_type_id, is_primary)
+SELECT a.id, 'CERTIFICATE', c.id, lt.id, TRUE FROM applications a, certificates c, location_types lt
+WHERE a.code='MOB-BANK' AND c.name='mobile-prod' AND lt.code='LOAD_BALANCER';
 INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
 SELECT a.id, 'CERTIFICATE', c.id, TRUE FROM applications a, certificates c WHERE a.code='MOB-BANK' AND c.name='mobile-qa';
 
-INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
-SELECT a.id, 'CERTIFICATE', c.id, TRUE FROM applications a, certificates c WHERE a.code='PAYMENTS' AND c.name='payments-prod';
+INSERT INTO application_assets (application_id, asset_type, asset_id, location_type_id, is_primary)
+SELECT a.id, 'CERTIFICATE', c.id, lt.id, TRUE FROM applications a, certificates c, location_types lt
+WHERE a.code='PAYMENTS' AND c.name='payments-prod' AND lt.code='KUBERNETES';
 INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
 SELECT a.id, 'CERTIFICATE', c.id, TRUE FROM applications a, certificates c WHERE a.code='PAYMENTS' AND c.name='payments-dr';
 
-INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
-SELECT a.id, 'CERTIFICATE', c.id, TRUE FROM applications a, certificates c WHERE a.code='TREASURY' AND c.name='legacy-prod';
+INSERT INTO application_assets (application_id, asset_type, asset_id, location_type_id, is_primary)
+SELECT a.id, 'CERTIFICATE', c.id, lt.id, TRUE FROM applications a, certificates c, location_types lt
+WHERE a.code='TREASURY' AND c.name='legacy-prod' AND lt.code='VM';
 INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
 SELECT a.id, 'CERTIFICATE', c.id, TRUE FROM applications a, certificates c WHERE a.code='TREASURY' AND c.name='treasury-staging';
 
-INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
-SELECT a.id, 'SECRET', s.id, TRUE FROM applications a, secrets s WHERE a.code='CORP-BANK' AND s.name='corporate-db-cred';
+INSERT INTO application_assets (application_id, asset_type, asset_id, location_type_id, is_primary)
+SELECT a.id, 'SECRET', s.id, lt.id, TRUE FROM applications a, secrets s, location_types lt
+WHERE a.code='CORP-BANK' AND s.name='corporate-db-cred' AND lt.code='DATABASE';
 INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
 SELECT a.id, 'SECRET', s.id, TRUE FROM applications a, secrets s WHERE a.code='CORP-BANK' AND s.name='corporate-encryption-key';
-INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
-SELECT a.id, 'SECRET', s.id, TRUE FROM applications a, secrets s WHERE a.code='PAYMENTS' AND s.name='payments-api-key';
+INSERT INTO application_assets (application_id, asset_type, asset_id, location_type_id, is_primary)
+SELECT a.id, 'SECRET', s.id, lt.id, TRUE FROM applications a, secrets s, location_types lt
+WHERE a.code='PAYMENTS' AND s.name='payments-api-key' AND lt.code='API_GATEWAY';
 INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
 SELECT a.id, 'SECRET', s.id, TRUE FROM applications a, secrets s WHERE a.code='MOB-BANK' AND s.name='mobile-oauth-secret';
 INSERT INTO application_assets (application_id, asset_type, asset_id, is_primary)
 SELECT a.id, 'SECRET', s.id, TRUE FROM applications a, secrets s WHERE a.code='TREASURY' AND s.name='treasury-service-account';
-
--- ---------------------------------------------------------------------
--- Asset deployments (where each asset is actually deployed)
--- ---------------------------------------------------------------------
-INSERT INTO asset_deployments (asset_type, asset_id, deployment_location_id, application_id, reference, notes)
-SELECT 'CERTIFICATE', c.id, dl.id, a.id, 'tls-corporate-api', 'Mounted as OpenShift TLS secret'
-FROM certificates c, deployment_locations dl, applications a
-WHERE c.name='api-prod' AND dl.name='OCP-PROD-01' AND a.code='CORP-BANK';
-
-INSERT INTO asset_deployments (asset_type, asset_id, deployment_location_id, application_id, reference, notes)
-SELECT 'CERTIFICATE', c.id, dl.id, a.id, 'corporate-web-vip', 'Terminated at F5 for public web traffic'
-FROM certificates c, deployment_locations dl, applications a
-WHERE c.name='corporate-prod' AND dl.name='F5-DMZ-01' AND a.code='CORP-BANK';
-
-INSERT INTO asset_deployments (asset_type, asset_id, deployment_location_id, application_id, reference, notes)
-SELECT 'CERTIFICATE', c.id, dl.id, a.id, 'tls-corporate-api-qa', 'QA namespace TLS secret'
-FROM certificates c, deployment_locations dl, applications a
-WHERE c.name='corporate-qa' AND dl.name='OCP-QA-01' AND a.code='CORP-BANK';
-
-INSERT INTO asset_deployments (asset_type, asset_id, deployment_location_id, application_id, reference, notes)
-SELECT 'CERTIFICATE', c.id, dl.id, a.id, 'payments-gateway-vip', 'Production AKS ingress certificate'
-FROM certificates c, deployment_locations dl, applications a
-WHERE c.name='payments-prod' AND dl.name='AKS-PROD-01' AND a.code='PAYMENTS';
-
-INSERT INTO asset_deployments (asset_type, asset_id, deployment_location_id, application_id, reference, notes)
-SELECT 'CERTIFICATE', c.id, dl.id, a.id, 'mobile-api-vip', 'Production load balancer VIP'
-FROM certificates c, deployment_locations dl, applications a
-WHERE c.name='mobile-prod' AND dl.name='LB-PROD-01' AND a.code='MOB-BANK';
-
-INSERT INTO asset_deployments (asset_type, asset_id, deployment_location_id, application_id, reference, notes)
-SELECT 'CERTIFICATE', c.id, dl.id, a.id, 'treasury-legacy-vm', 'Deployed directly on legacy VM'
-FROM certificates c, deployment_locations dl, applications a
-WHERE c.name='legacy-prod' AND dl.name='VM-TREASURY-LEGACY-01' AND a.code='TREASURY';
-
-INSERT INTO asset_deployments (asset_type, asset_id, deployment_location_id, application_id, reference, notes)
-SELECT 'SECRET', s.id, dl.id, a.id, 'db-cred-corporate', 'Injected via Vault Agent sidecar'
-FROM secrets s, deployment_locations dl, applications a
-WHERE s.name='corporate-db-cred' AND dl.name='RDS-PROD' AND a.code='CORP-BANK';
-
-INSERT INTO asset_deployments (asset_type, asset_id, deployment_location_id, application_id, reference, notes)
-SELECT 'SECRET', s.id, dl.id, a.id, 'payments-api-key-ref', 'Consumed at API gateway'
-FROM secrets s, deployment_locations dl, applications a
-WHERE s.name='payments-api-key' AND dl.name='APIGW-PROD' AND a.code='PAYMENTS';
 
 -- ---------------------------------------------------------------------
 -- Notification rules (thresholds configurable; not all enabled by default)

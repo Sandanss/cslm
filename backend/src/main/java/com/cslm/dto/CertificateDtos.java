@@ -21,7 +21,6 @@ public class CertificateDtos {
             String notes, String status, String lastChangeReference,
             boolean certificateFilePresent,
             List<CommonDtos.ApplicationSummary> applications,
-            List<CommonDtos.DeploymentSummary> deployments,
             LocalDateTime createdAt, LocalDateTime updatedAt
     ) {}
 
@@ -37,7 +36,7 @@ public class CertificateDtos {
             String lastChangeReference,
             // PEM content of the uploaded certificate file; null/omitted means "keep whatever is stored".
             String certificatePem,
-            List<Long> applicationIds
+            List<CommonDtos.ApplicationLinkRequest> applicationLinks
     ) {}
 
     // Metadata extracted by reading an uploaded X.509 certificate file (PEM/DER/CRT/CER).

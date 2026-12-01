@@ -118,21 +118,6 @@ CREATE TABLE location_types (
     CONSTRAINT uq_location_types_code UNIQUE (code)
 ) ENGINE=InnoDB;
 
-CREATE TABLE deployment_locations (
-    id               BIGINT AUTO_INCREMENT PRIMARY KEY,
-    name             VARCHAR(200) NOT NULL,
-    location_type_id BIGINT NOT NULL,
-    cluster          VARCHAR(150),
-    namespace        VARCHAR(150),
-    description      VARCHAR(500),
-    active           BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_deployment_locations_type FOREIGN KEY (location_type_id) REFERENCES location_types(id)
-) ENGINE=InnoDB;
-
-CREATE INDEX idx_deployment_locations_name ON deployment_locations(name);
-
 -- ---------------------------------------------------------------------
 -- Certificates
 -- ---------------------------------------------------------------------
@@ -196,39 +181,25 @@ CREATE INDEX idx_secrets_expiration ON secrets(expiration_date);
 CREATE INDEX idx_secrets_environment ON secrets(environment_id);
 
 -- ---------------------------------------------------------------------
--- Application <-> Asset (Certificate|Secret) : many-to-many
+-- Application <-> Asset (Certificate|Secret) : many-to-many.
+-- location_type_id records where the asset is located *within that application*
+-- (e.g. Kubernetes, F5, API Gateway) - the same certificate/secret can be in a
+-- different place for each application it is linked to.
 -- ---------------------------------------------------------------------
 CREATE TABLE application_assets (
-    id             BIGINT AUTO_INCREMENT PRIMARY KEY,
-    application_id BIGINT NOT NULL,
-    asset_type     VARCHAR(20) NOT NULL, -- CERTIFICATE | SECRET
-    asset_id       BIGINT NOT NULL,
-    is_primary     BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id               BIGINT AUTO_INCREMENT PRIMARY KEY,
+    application_id   BIGINT NOT NULL,
+    asset_type       VARCHAR(20) NOT NULL, -- CERTIFICATE | SECRET
+    asset_id         BIGINT NOT NULL,
+    location_type_id BIGINT,
+    is_primary       BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_application_assets_app FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE,
+    CONSTRAINT fk_application_assets_location_type FOREIGN KEY (location_type_id) REFERENCES location_types(id),
     CONSTRAINT uq_application_assets UNIQUE (application_id, asset_type, asset_id)
 ) ENGINE=InnoDB;
 
 CREATE INDEX idx_application_assets_asset ON application_assets(asset_type, asset_id);
-
--- ---------------------------------------------------------------------
--- Asset <-> Deployment Location (where is it actually deployed)
--- ---------------------------------------------------------------------
-CREATE TABLE asset_deployments (
-    id                    BIGINT AUTO_INCREMENT PRIMARY KEY,
-    asset_type            VARCHAR(20) NOT NULL, -- CERTIFICATE | SECRET
-    asset_id              BIGINT NOT NULL,
-    deployment_location_id BIGINT NOT NULL,
-    application_id        BIGINT,
-    reference              VARCHAR(255), -- e.g. k8s secret/config name, LB VIP, etc.
-    notes                  VARCHAR(1000),
-    created_at             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_asset_deployments_location FOREIGN KEY (deployment_location_id) REFERENCES deployment_locations(id),
-    CONSTRAINT fk_asset_deployments_app FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE SET NULL
-) ENGINE=InnoDB;
-
-CREATE INDEX idx_asset_deployments_asset ON asset_deployments(asset_type, asset_id);
 
 -- ---------------------------------------------------------------------
 -- Notification rules & history

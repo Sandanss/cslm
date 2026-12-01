@@ -7,7 +7,6 @@ import type {
   Certificate,
   CertificateParseResult,
   DashboardSummary,
-  DeploymentLocation,
   Environment,
   ExpiringAsset,
   GraphResponse,
@@ -142,26 +141,16 @@ export const updateLocationType = (id: number, payload: Record<string, unknown>)
   apiClient.put<LocationType>(`/admin/location-types/${id}`, payload).then((r) => r.data);
 export const deleteLocationType = (id: number) => apiClient.delete(`/admin/location-types/${id}`);
 
-// ---- Deployment locations ----
-export const listDeploymentLocations = () => apiClient.get<DeploymentLocation[]>('/deployment-locations').then((r) => r.data);
-export const createDeploymentLocation = (payload: Record<string, unknown>) =>
-  apiClient.post<DeploymentLocation>('/deployment-locations', payload).then((r) => r.data);
-export const updateDeploymentLocation = (id: number, payload: Record<string, unknown>) =>
-  apiClient.put<DeploymentLocation>(`/deployment-locations/${id}`, payload).then((r) => r.data);
-export const deleteDeploymentLocation = (id: number) => apiClient.delete(`/deployment-locations/${id}`);
-
 // ---- Application <-> Asset links ----
-export const linkAsset = (payload: { applicationId: number; assetType: string; assetId: number; isPrimary?: boolean }) =>
-  apiClient.post('/application-assets', payload);
+export const linkAsset = (payload: {
+  applicationId: number;
+  assetType: string;
+  assetId: number;
+  locationTypeId?: number | null;
+  isPrimary?: boolean;
+}) => apiClient.post('/application-assets', payload);
 export const unlinkAsset = (applicationId: number, assetType: string, assetId: number) =>
   apiClient.delete('/application-assets', { params: { applicationId, assetType, assetId } });
-
-// ---- Asset deployments ----
-export const listAssetDeployments = (assetType: string, assetId: number) =>
-  apiClient.get(`/asset-deployments`, { params: { assetType, assetId } }).then((r) => r.data);
-export const createAssetDeployment = (payload: Record<string, unknown>) =>
-  apiClient.post('/asset-deployments', payload).then((r) => r.data);
-export const deleteAssetDeployment = (id: number) => apiClient.delete(`/asset-deployments/${id}`);
 
 // ---- Notifications ----
 export const listNotificationHistory = (params: { page?: number; size?: number }) =>

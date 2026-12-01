@@ -10,18 +10,15 @@ export interface ApplicationSummary {
   id: number;
   name: string;
   code: string;
+  locationTypeId: number | null;
+  locationTypeName: string | null;
+  isPrimary: boolean;
 }
 
-export interface DeploymentSummary {
-  id: number;
-  locationId: number;
-  locationName: string;
-  locationTypeCode: string;
-  cluster: string | null;
-  namespace: string | null;
-  reference: string | null;
-  applicationId: number | null;
-  applicationName: string | null;
+export interface ApplicationLink {
+  applicationId: number;
+  locationTypeId?: number | null;
+  isPrimary?: boolean;
 }
 
 export type SemaphoreStatus = 'GREEN' | 'YELLOW' | 'ORANGE' | 'RED' | 'EXPIRED';
@@ -65,7 +62,6 @@ export interface Certificate {
   lastChangeReference: string | null;
   certificateFilePresent: boolean;
   applications: ApplicationSummary[];
-  deployments: DeploymentSummary[];
   createdAt: string;
   updatedAt: string;
 }
@@ -89,7 +85,6 @@ export interface Secret {
   status: string;
   notes: string | null;
   applications: ApplicationSummary[];
-  deployments: DeploymentSummary[];
   createdAt: string;
   updatedAt: string;
 }
@@ -166,19 +161,6 @@ export interface LocationType {
   name: string;
   description: string | null;
   active: boolean;
-}
-
-export interface DeploymentLocation {
-  id: number;
-  name: string;
-  locationTypeId: number;
-  locationTypeName: string;
-  cluster: string | null;
-  namespace: string | null;
-  description: string | null;
-  active: boolean;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface NotificationRule {

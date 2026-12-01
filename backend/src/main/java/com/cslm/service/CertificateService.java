@@ -5,8 +5,8 @@ import com.cslm.domain.*;
 import com.cslm.dto.CertificateDtos.CertificateFileResponse;
 import com.cslm.dto.CertificateDtos.CertificateRequest;
 import com.cslm.dto.CertificateDtos.CertificateResponse;
+import com.cslm.dto.CommonDtos.ApplicationLinkRequest;
 import com.cslm.dto.CommonDtos.ApplicationSummary;
-import com.cslm.dto.CommonDtos.DeploymentSummary;
 import com.cslm.exception.BadRequestException;
 import com.cslm.exception.ResourceNotFoundException;
 import com.cslm.repository.*;
@@ -29,7 +29,7 @@ public class CertificateService {
     private final TeamRepository teamRepository;
     private final ApplicationRepository applicationRepository;
     private final ApplicationAssetRepository applicationAssetRepository;
-    private final AssetDeploymentRepository assetDeploymentRepository;
+    private final LocationTypeRepository locationTypeRepository;
     private final SemaphoreService semaphoreService;
     private final AuditService auditService;
 
@@ -48,7 +48,7 @@ public class CertificateService {
         applyRequest(cert, request);
         cert = certificateRepository.save(cert);
         auditService.logCreate("Certificate", cert.getId());
-        syncApplicationLinks(cert.getId(), request.applicationIds());
+        syncApplicationLinks(cert.getId(), request.applicationLinks());
         return toResponse(getEntity(cert.getId()));
     }
 
@@ -59,8 +59,8 @@ public class CertificateService {
         auditService.logFieldChange("Certificate", id, "lastChangeReference", cert.getLastChangeReference(), request.lastChangeReference());
         applyRequest(cert, request);
         cert = certificateRepository.save(cert);
-        if (request.applicationIds() != null) {
-            syncApplicationLinks(cert.getId(), request.applicationIds());
+        if (request.applicationLinks() != null) {
+            syncApplicationLinks(cert.getId(), request.applicationLinks());
         }
         return toResponse(getEntity(cert.getId()));
     }
@@ -68,7 +68,6 @@ public class CertificateService {
     public void delete(Long id) {
         Certificate cert = getEntity(id);
         applicationAssetRepository.deleteByAssetTypeAndAssetId(AssetCategory.CERTIFICATE, id);
-        assetDeploymentRepository.deleteByAssetTypeAndAssetId(AssetCategory.CERTIFICATE, id);
         certificateRepository.delete(cert);
         auditService.logDelete("Certificate", id);
     }
@@ -118,32 +117,33 @@ public class CertificateService {
         }
     }
 
-    private void syncApplicationLinks(Long certificateId, List<Long> applicationIds) {
-        if (applicationIds == null) {
+    private void syncApplicationLinks(Long certificateId, List<ApplicationLinkRequest> applicationLinks) {
+        if (applicationLinks == null) {
             return;
         }
         applicationAssetRepository.deleteByAssetTypeAndAssetId(AssetCategory.CERTIFICATE, certificateId);
         applicationAssetRepository.flush();
-        for (Long appId : applicationIds) {
-            var app = applicationRepository.findById(appId).orElseThrow(() -> ResourceNotFoundException.of("Application", appId));
+        for (ApplicationLinkRequest linkReq : applicationLinks) {
+            var app = applicationRepository.findById(linkReq.applicationId())
+                    .orElseThrow(() -> ResourceNotFoundException.of("Application", linkReq.applicationId()));
+            var locationType = linkReq.locationTypeId() == null ? null :
+                    locationTypeRepository.findById(linkReq.locationTypeId())
+                            .orElseThrow(() -> ResourceNotFoundException.of("LocationType", linkReq.locationTypeId()));
             applicationAssetRepository.save(ApplicationAsset.builder()
-                    .application(app).assetType(AssetCategory.CERTIFICATE).assetId(certificateId).isPrimary(true).build());
+                    .application(app).assetType(AssetCategory.CERTIFICATE).assetId(certificateId)
+                    .locationType(locationType)
+                    .isPrimary(linkReq.isPrimary() == null || linkReq.isPrimary())
+                    .build());
         }
     }
 
     private CertificateResponse toResponse(Certificate c) {
         List<ApplicationSummary> applications = applicationAssetRepository
                 .findByAssetTypeAndAssetId(AssetCategory.CERTIFICATE, c.getId()).stream()
-                .map(aa -> new ApplicationSummary(aa.getApplication().getId(), aa.getApplication().getName(), aa.getApplication().getCode()))
-                .toList();
-
-        List<DeploymentSummary> deployments = assetDeploymentRepository
-                .findByAssetTypeAndAssetId(AssetCategory.CERTIFICATE, c.getId()).stream()
-                .map(d -> new DeploymentSummary(d.getId(), d.getDeploymentLocation().getId(), d.getDeploymentLocation().getName(),
-                        d.getDeploymentLocation().getLocationType().getCode(), d.getDeploymentLocation().getCluster(),
-                        d.getDeploymentLocation().getNamespace(), d.getReference(),
-                        d.getApplication() == null ? null : d.getApplication().getId(),
-                        d.getApplication() == null ? null : d.getApplication().getName()))
+                .map(aa -> new ApplicationSummary(aa.getApplication().getId(), aa.getApplication().getName(), aa.getApplication().getCode(),
+                        aa.getLocationType() == null ? null : aa.getLocationType().getId(),
+                        aa.getLocationType() == null ? null : aa.getLocationType().getName(),
+                        aa.getIsPrimary()))
                 .toList();
 
         return new CertificateResponse(
@@ -159,6 +159,6 @@ public class CertificateService {
                 c.getTeam() == null ? null : c.getTeam().getName(), c.getContactEmail(),
                 c.getNotes(), c.getStatus(), c.getLastChangeReference(),
                 c.getCertificatePem() != null,
-                applications, deployments, c.getCreatedAt(), c.getUpdatedAt());
+                applications, c.getCreatedAt(), c.getUpdatedAt());
     }
 }

@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import {
   Alert,
   Autocomplete,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -9,12 +10,13 @@ import {
   DialogTitle,
   Grid,
   MenuItem,
+  Stack,
   TextField,
   Typography,
 } from '@mui/material';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
-import type { Application, AssetType, Certificate, Environment, Team } from '../types';
-import { createCertificate, parseCertificateFile, searchApplications, updateCertificate } from '../api/endpoints';
+import type { Application, AssetType, Certificate, Environment, LocationType, Team } from '../types';
+import { createCertificate, listLocationTypes, parseCertificateFile, searchApplications, updateCertificate } from '../api/endpoints';
 import { errorMessage } from '../api/client';
 import { statusLabel } from '../i18n';
 
@@ -31,7 +33,9 @@ interface Props {
 export default function CertificateFormDialog({ open, onClose, onSaved, certificate, environments, certificateTypes, teams }: Props) {
   const [form, setForm] = useState<Record<string, any>>({});
   const [applications, setApplications] = useState<Application[]>([]);
+  const [locationTypes, setLocationTypes] = useState<LocationType[]>([]);
   const [selectedApps, setSelectedApps] = useState<Application[]>([]);
+  const [appLocations, setAppLocations] = useState<Record<number, number | ''>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [parsing, setParsing] = useState(false);
@@ -40,16 +44,31 @@ export default function CertificateFormDialog({ open, onClose, onSaved, certific
   useEffect(() => {
     if (open) {
       searchApplications({ size: 200 }).then((page) => setApplications(page.content));
+      listLocationTypes().then(setLocationTypes);
       setForm(
         certificate
           ? { ...certificate }
           : { expirationDate: '', environmentId: environments[0]?.id ?? '', status: 'ACTIVE' }
       );
       setSelectedApps(certificate?.applications.map((a) => ({ id: a.id, name: a.name, code: a.code } as Application)) ?? []);
+      setAppLocations(
+        Object.fromEntries((certificate?.applications ?? []).map((a) => [a.id, a.locationTypeId ?? '']))
+      );
       setError(null);
       setParseError(null);
     }
   }, [open, certificate, environments]);
+
+  function handleAppsChange(value: Application[]) {
+    setSelectedApps(value);
+    setAppLocations((prev) => {
+      const next: Record<number, number | ''> = {};
+      value.forEach((a) => {
+        next[a.id] = prev[a.id] ?? '';
+      });
+      return next;
+    });
+  }
 
   function set(field: string, value: unknown) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -107,7 +126,10 @@ export default function CertificateFormDialog({ open, onClose, onSaved, certific
       // Only sent when a new file was uploaded in this session; omitted otherwise so the
       // backend keeps whatever certificate file is already stored.
       certificatePem: form.certificatePem || undefined,
-      applicationIds: selectedApps.map((a) => a.id),
+      applicationLinks: selectedApps.map((a) => ({
+        applicationId: a.id,
+        locationTypeId: appLocations[a.id] || null,
+      })),
     };
     try {
       if (certificate) {
@@ -273,10 +295,43 @@ export default function CertificateFormDialog({ open, onClose, onSaved, certific
               value={selectedApps}
               getOptionLabel={(o) => o.name}
               isOptionEqualToValue={(a, b) => a.id === b.id}
-              onChange={(_, value) => setSelectedApps(value)}
+              onChange={(_, value) => handleAppsChange(value)}
               renderInput={(params) => <TextField {...params} label="Aplicaciones" />}
             />
           </Grid>
+          {selectedApps.length > 0 && (
+            <Grid item xs={12}>
+              <Typography variant="caption" color="text.secondary" display="block" gutterBottom>
+                Ubicación del certificado en cada aplicación
+              </Typography>
+              <Stack spacing={1}>
+                {selectedApps.map((a) => (
+                  <Box key={a.id} sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                    <Typography variant="body2" sx={{ minWidth: 160 }}>
+                      {a.name}
+                    </Typography>
+                    <TextField
+                      select
+                      size="small"
+                      label="Ubicación"
+                      sx={{ minWidth: 220 }}
+                      value={appLocations[a.id] ?? ''}
+                      onChange={(e) =>
+                        setAppLocations((prev) => ({ ...prev, [a.id]: e.target.value ? Number(e.target.value) : '' }))
+                      }
+                    >
+                      <MenuItem value="">(sin definir)</MenuItem>
+                      {locationTypes.map((lt) => (
+                        <MenuItem key={lt.id} value={lt.id}>
+                          {lt.name}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  </Box>
+                ))}
+              </Stack>
+            </Grid>
+          )}
           <Grid item xs={12} sm={6}>
             <TextField
               label="Referencia de Cambio (CHG) / Requerimiento (RITM)"

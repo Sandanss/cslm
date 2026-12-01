@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Alert,
   Autocomplete,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -9,10 +10,12 @@ import {
   DialogTitle,
   Grid,
   MenuItem,
+  Stack,
   TextField,
+  Typography,
 } from '@mui/material';
-import type { Application, AssetType, Environment, Secret, Team } from '../types';
-import { createSecret, searchApplications, updateSecret } from '../api/endpoints';
+import type { Application, AssetType, Environment, LocationType, Secret, Team } from '../types';
+import { createSecret, listLocationTypes, searchApplications, updateSecret } from '../api/endpoints';
 import { errorMessage } from '../api/client';
 import { statusLabel } from '../i18n';
 
@@ -29,18 +32,33 @@ interface Props {
 export default function SecretFormDialog({ open, onClose, onSaved, secret, environments, secretTypes, teams }: Props) {
   const [form, setForm] = useState<Record<string, any>>({});
   const [applications, setApplications] = useState<Application[]>([]);
+  const [locationTypes, setLocationTypes] = useState<LocationType[]>([]);
   const [selectedApps, setSelectedApps] = useState<Application[]>([]);
+  const [appLocations, setAppLocations] = useState<Record<number, number | ''>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (open) {
       searchApplications({ size: 200 }).then((page) => setApplications(page.content));
+      listLocationTypes().then(setLocationTypes);
       setForm(secret ? { ...secret } : { environmentId: environments[0]?.id ?? '', status: 'ACTIVE' });
       setSelectedApps(secret?.applications.map((a) => ({ id: a.id, name: a.name, code: a.code } as Application)) ?? []);
+      setAppLocations(Object.fromEntries((secret?.applications ?? []).map((a) => [a.id, a.locationTypeId ?? ''])));
       setError(null);
     }
   }, [open, secret, environments]);
+
+  function handleAppsChange(value: Application[]) {
+    setSelectedApps(value);
+    setAppLocations((prev) => {
+      const next: Record<number, number | ''> = {};
+      value.forEach((a) => {
+        next[a.id] = prev[a.id] ?? '';
+      });
+      return next;
+    });
+  }
 
   function set(field: string, value: unknown) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -61,7 +79,10 @@ export default function SecretFormDialog({ open, onClose, onSaved, secret, envir
       expirationDate: form.expirationDate || null,
       status: form.status || 'ACTIVE',
       notes: form.notes || null,
-      applicationIds: selectedApps.map((a) => a.id),
+      applicationLinks: selectedApps.map((a) => ({
+        applicationId: a.id,
+        locationTypeId: appLocations[a.id] || null,
+      })),
     };
     try {
       if (secret) {
@@ -157,10 +178,43 @@ export default function SecretFormDialog({ open, onClose, onSaved, secret, envir
               value={selectedApps}
               getOptionLabel={(o) => o.name}
               isOptionEqualToValue={(a, b) => a.id === b.id}
-              onChange={(_, value) => setSelectedApps(value)}
+              onChange={(_, value) => handleAppsChange(value)}
               renderInput={(params) => <TextField {...params} label="Aplicaciones" />}
             />
           </Grid>
+          {selectedApps.length > 0 && (
+            <Grid item xs={12}>
+              <Typography variant="caption" color="text.secondary" display="block" gutterBottom>
+                Ubicación del secreto en cada aplicación
+              </Typography>
+              <Stack spacing={1}>
+                {selectedApps.map((a) => (
+                  <Box key={a.id} sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                    <Typography variant="body2" sx={{ minWidth: 160 }}>
+                      {a.name}
+                    </Typography>
+                    <TextField
+                      select
+                      size="small"
+                      label="Ubicación"
+                      sx={{ minWidth: 220 }}
+                      value={appLocations[a.id] ?? ''}
+                      onChange={(e) =>
+                        setAppLocations((prev) => ({ ...prev, [a.id]: e.target.value ? Number(e.target.value) : '' }))
+                      }
+                    >
+                      <MenuItem value="">(sin definir)</MenuItem>
+                      {locationTypes.map((lt) => (
+                        <MenuItem key={lt.id} value={lt.id}>
+                          {lt.name}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  </Box>
+                ))}
+              </Stack>
+            </Grid>
+          )}
           <Grid item xs={12}>
             <TextField label="Observaciones" fullWidth multiline minRows={2} value={form.notes || ''} onChange={(e) => set('notes', e.target.value)} />
           </Grid>

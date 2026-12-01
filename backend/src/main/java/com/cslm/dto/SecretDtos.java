@@ -18,7 +18,6 @@ public class SecretDtos {
             LocalDate expirationDate, Long daysRemaining, String semaphoreStatus,
             String status, String notes,
             List<CommonDtos.ApplicationSummary> applications,
-            List<CommonDtos.DeploymentSummary> deployments,
             LocalDateTime createdAt, LocalDateTime updatedAt
     ) {}
 
@@ -28,6 +27,6 @@ public class SecretDtos {
             @NotNull Long environmentId,
             Long teamId, String contactEmail,
             LocalDate expirationDate, String status, String notes,
-            List<Long> applicationIds
+            List<CommonDtos.ApplicationLinkRequest> applicationLinks
     ) {}
 }

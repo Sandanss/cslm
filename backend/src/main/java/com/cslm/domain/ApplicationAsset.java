@@ -29,6 +29,12 @@ public class ApplicationAsset {
     @Column(name = "asset_id", nullable = false)
     private Long assetId;
 
+    // Where this certificate/secret is actually located within this application
+    // (e.g. Kubernetes, F5, API Gateway). Optional: may not be known yet.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "location_type_id")
+    private LocationType locationType;
+
     @Column(name = "is_primary", nullable = false)
     @Builder.Default
     private Boolean isPrimary = true;

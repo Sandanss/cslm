@@ -5,7 +5,6 @@ import com.cslm.dto.NotificationDtos.NotificationHistoryResponse;
 import com.cslm.dto.NotificationDtos.TestNotificationRequest;
 import com.cslm.exception.ResourceNotFoundException;
 import com.cslm.repository.ApplicationAssetRepository;
-import com.cslm.repository.AssetDeploymentRepository;
 import com.cslm.repository.CertificateRepository;
 import com.cslm.repository.NotificationHistoryRepository;
 import com.cslm.repository.SecretRepository;
@@ -26,7 +25,6 @@ public class NotificationHistoryService {
     private final CertificateRepository certificateRepository;
     private final SecretRepository secretRepository;
     private final ApplicationAssetRepository applicationAssetRepository;
-    private final AssetDeploymentRepository assetDeploymentRepository;
     private final NotificationService notificationService;
 
     public Page<NotificationHistoryResponse> findAll(Pageable pageable) {
@@ -60,8 +58,9 @@ public class NotificationHistoryService {
     }
 
     private String locationSummary(AssetCategory type, Long assetId) {
-        return assetDeploymentRepository.findByAssetTypeAndAssetId(type, assetId).stream()
-                .map(d -> d.getDeploymentLocation().getName())
+        return applicationAssetRepository.findByAssetTypeAndAssetId(type, assetId).stream()
+                .filter(aa -> aa.getLocationType() != null)
+                .map(aa -> aa.getLocationType().getName())
                 .distinct()
                 .collect(Collectors.joining(", "));
     }

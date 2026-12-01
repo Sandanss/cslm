@@ -8,7 +8,6 @@ import { getSecret, listAssetTypes, listEnvironments, listTeams, sendTestNotific
 import type { AssetType, Environment, Secret, Team } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import SecretFormDialog from '../components/SecretFormDialog';
-import DeploymentsPanel from '../components/DeploymentsPanel';
 import { useAuth } from '../contexts/AuthContext';
 import { statusLabel } from '../i18n';
 
@@ -104,7 +103,14 @@ export default function SecretDetailPage() {
             <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1, mb: 2 }}>
               {secret.applications.length === 0 && <Typography variant="body2">Sin aplicaciones vinculadas</Typography>}
               {secret.applications.map((a) => (
-                <Chip key={a.id} label={a.name} size="small" component={RouterLink} to={`/applications/${a.id}`} clickable />
+                <Chip
+                  key={a.id}
+                  label={a.locationTypeName ? `${a.name} · ${a.locationTypeName}` : a.name}
+                  size="small"
+                  component={RouterLink}
+                  to={`/applications/${a.id}`}
+                  clickable
+                />
               ))}
             </Stack>
             <Field label="Observaciones" value={secret.notes} />
@@ -125,10 +131,6 @@ export default function SecretDetailPage() {
             )}
           </Grid>
         </Grid>
-      </Paper>
-
-      <Paper variant="outlined" sx={{ p: 3 }}>
-        <DeploymentsPanel assetType="SECRET" assetId={secret.id} />
       </Paper>
 
       <SecretFormDialog
