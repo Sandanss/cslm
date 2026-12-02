@@ -1,9 +1,9 @@
 # CSLM Backend — Certificate & Secret Lifecycle Manager
 
 API REST que centraliza el inventario y el ciclo de vida de certificados digitales y secretos de
-una organización: propietarios, aplicaciones, ambientes, ubicaciones de despliegue, cálculo de
-riesgo por vencimiento (semáforo), grafo de dependencias, notificaciones por correo y auditoría
-de cambios.
+una organización: propietarios, equipos responsables, aplicaciones (con la ubicación del activo
+dentro de cada una), ambientes, cálculo de riesgo por vencimiento (semáforo), grafo de
+dependencias, notificaciones por correo y auditoría de cambios.
 
 ## Stack
 
@@ -107,8 +107,9 @@ Ningún valor sensible está incrustado en el código ni en la imagen.
 ## Migraciones y datos de ejemplo
 
 Flyway se ejecuta automáticamente al arrancar. El seed incluye 4 aplicaciones (Corporate Banking,
-Mobile Banking, Payments, Treasury), 6 ambientes y certificados/secretos con fechas de expiración
-que cubren todos los estados del semáforo (verde / amarillo / naranja / rojo / vencido).
+Mobile Banking, Payments, Treasury), 4 equipos, 5 ambientes y 10 certificados + 5 secretos con
+fechas de expiración que cubren todos los estados del semáforo (verde / amarillo / naranja / rojo
+/ vencido).
 
 ## Tests
 

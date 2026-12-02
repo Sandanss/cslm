@@ -1,116 +1,135 @@
 # CSLM — Certificate & Secret Lifecycle Manager
 
-Centralized inventory and lifecycle management for digital certificates and secrets used by an
-organization's applications: ownership, environments, deployment locations, expiration risk
-(semaphore), dependency graphs, notifications and audit trail.
+Inventario centralizado y gestión del ciclo de vida de certificados digitales y secretos
+utilizados por las aplicaciones de una organización: propietarios, equipos responsables,
+ambientes, en qué aplicaciones está cargado cada activo (y en qué ubicación dentro de cada una),
+riesgo de vencimiento (semáforo), grafo de dependencias, notificaciones por correo y auditoría de
+cambios.
 
-## Architecture
+## Arquitectura
 
 ```
 ┌─────────────┐      HTTPS/JSON       ┌───────────────────┐        JDBC        ┌───────────┐
 │  Frontend   │  ───────────────────▶ │      Backend       │ ─────────────────▶│   MySQL   │
 │ React + MUI │  ◀───────────────────  │ Spring Boot 3 / 21 │                    │    8.x    │
 │ (nginx)     │      JWT bearer       │  REST + Security   │                    └───────────┘
-└─────────────┘                       │  Flyway migrations  │
-                                       │  Spring Scheduler   │──▶ SMTP (MailHog in dev)
+└─────────────┘                       │  Migraciones Flyway │
+                                       │  Spring Scheduler   │──▶ SMTP (MailHog en desarrollo)
                                        └───────────────────┘
 ```
 
-**Backend** — Java 21 / Spring Boot 3, package-by-feature (`domain`, `repository`, `service`,
-`controller`, `dto`, `security`, `audit`, `scheduler`). REST controllers never expose JPA entities
-directly — everything goes through DTOs. Flyway owns the schema (`V1__init_schema.sql`,
-`V2__seed_data.sql`).
+**Backend** — Java 21 / Spring Boot 3.3, organizado por capas (`domain`, `repository`, `service`,
+`controller`, `dto`, `security`, `audit`, `scheduler`). Los controladores nunca exponen entidades
+JPA directamente: todo pasa por DTOs. Flyway gobierna el esquema (`V1__init_schema.sql`,
+`V2__seed_data.sql`, más `V3`/`V4` para campos agregados después).
 
-**Data model highlights**
-- `Application` ⟷ `Certificate`/`Secret` is many-to-many via `application_assets` (an asset can
-  belong to more than one application, and vice versa).
-- `Certificate`/`Secret` carry a single `environment_id` (matches how the domain is described:
-  one certificate instance per environment).
-- `asset_deployments` records *where* an asset is actually running (Kubernetes, OpenShift, VM,
-  F5, load balancer, API gateway, database, cloud service, other) — configurable via
-  `location_types`/`deployment_locations`, not hardcoded.
-- Semaphore thresholds live in `system_settings` (admin-editable), not hardcoded constants.
-- Every create/update/delete on the main entities is written to `audit_log` via `AuditService`.
+**Modelo de datos — puntos clave**
+- `Application` ⟷ `Certificate`/`Secret` es muchos-a-muchos vía `application_assets` (un activo
+  puede pertenecer a más de una aplicación, y una aplicación tiene varios activos).
+- Cada fila de `application_assets` lleva su propio `location_type_id`: la **ubicación es por
+  aplicación**, no global al certificado/secreto. Así, por ejemplo, `api-prod` puede estar en
+  OpenShift dentro de Corporate Banking y, al mismo tiempo, en F5 dentro de Payments.
+- `location_types` es un catálogo configurable (Kubernetes, OpenShift, VM, F5, HAProxy, API
+  Gateway, Application Server, Database, Cloud Service, Other, etc.), administrable desde la UI;
+  no existe una entidad separada de "ubicaciones de despliegue" con nombre propio.
+- `Certificate`/`Secret` tienen un único `environment_id` (una instancia de certificado por
+  ambiente).
+- El campo `status` del certificado (`ACTIVE`/`REVOKED`) es un hecho operativo que el equipo
+  marca a mano — independiente del semáforo, que se calcula solo a partir de la fecha de
+  vencimiento. Un certificado revocado puede seguir marcando verde en el semáforo si le quedan
+  muchos días; por eso son dos campos separados y no se pisan.
+- **Borrado lógico**: eliminar un certificado o secreto no borra la fila física. Se marca
+  `deleted = true` / `deleted_at` (vía `@SQLDelete` + `@SQLRestriction` de Hibernate) y desaparece
+  de toda la aplicación, pero queda disponible para auditoría/histórico en la base de datos.
+- Los umbrales del semáforo viven en `system_settings` (editables desde Administración), no como
+  constantes fijas en el código.
+- Toda creación/actualización/eliminación sobre las entidades principales queda registrada en
+  `audit_log` vía `AuditService`.
 
-**Security** — Spring Security + a self-issued JWT (`/api/auth/login`). Roles: `ADMIN` (full
-CRUD + admin config + user/role management), `OPERATOR` (create/update certificates, secrets,
-applications, deployments and their links, no delete, no admin config), `VIEWER` (read-only).
-Designed so a later OAuth2/OIDC/SSO integration only needs to replace the login endpoint / token
-issuance, not the authorization model.
+**Seguridad** — Spring Security + JWT propio (`/api/auth/login`). Roles: `ADMIN` (CRUD completo +
+configuración de administración + gestión de usuarios/roles), `OPERATOR` (crear/actualizar
+certificados, secretos, aplicaciones y sus vínculos, sin eliminar ni administrar catálogos),
+`VIEWER` (solo lectura). Pensado para que una futura integración OAuth2/OIDC/SSO solo tenga que
+reemplazar el login/la emisión del token, no el modelo de autorización.
 
-**Notifications** — `NotificationRule` defines configurable day-before thresholds (90/60/30/15/7/1/0,
-enable/disable each independently). A daily `@Scheduled` job (`ExpirationNotificationJob`) checks
-every certificate/secret against enabled rules, sends an email via Spring Mail, and records the
-result (sent or failed) in `notification_history`, de-duplicated per (asset, rule, day).
+**Notificaciones** — `NotificationRule` define umbrales configurables de días de anticipación
+(90/60/30/15/7/1/0, cada uno activable por separado). Un job diario `@Scheduled`
+(`ExpirationNotificationJob`) revisa cada certificado/secreto contra las reglas habilitadas y
+envía el correo a **los usuarios activos del equipo responsable** del activo (ya no existe un
+correo de contacto individual por certificado/secreto); el resultado (enviado o fallido) queda en
+`notification_history`, deduplicado por (activo, regla, día).
 
-**Dependency graph** — `GraphService` builds a nodes/edges JSON consumed by the frontend with
-[React Flow]. Two directions: certificate/secret → applications → environment → deployment
-locations, and application → environments → certificates/secrets (inverted view).
+**Grafo de dependencias** — `GraphService` arma un JSON de nodos/aristas que el frontend dibuja
+con [React Flow]. Dos sentidos: certificado/secreto → aplicaciones (cada una con su nodo de
+ubicación, si está definida) → ambiente; y aplicación → ambientes → certificados/secretos (vista
+invertida), también con su ubicación por aplicación.
 
-**Frontend** — Vite + React + TypeScript + MUI + React Router + Axios. Screens: Login, Dashboard
-(summary, semaphore overview, upcoming expirations), Certificates (list/detail/dependency graph),
-Secrets (list/detail — the real secret value is never stored or shown), Applications
-(list/detail with grouped-by-environment assets + graph), Environments (CRUD), Notifications
-(history), Administration (teams, asset types, location types, deployment locations, notification
-rules, semaphore thresholds, users).
+**Frontend** — Vite + React + TypeScript + MUI + React Router + Axios. Pantallas: Login,
+Dashboard (resumen, semáforo, próximos vencimientos), Certificates (listado/detalle/grafo de
+dependencias), Secrets (listado/detalle — el valor real del secreto nunca se almacena ni se
+muestra), Applications (listado/detalle agrupado por ambiente, con sus activos y grafo),
+Environments (CRUD), Notifications (histórico de envíos), Administration (equipos, tipos de
+certificado/secreto, tipos de ubicación, reglas de notificación, umbrales del semáforo, usuarios).
 
-## Running locally with Docker Compose
+## Cómo ejecutarlo en local con Docker Compose
 
 ```bash
-cp .env.example .env   # adjust values if you want; defaults work out of the box
+cp .env.example .env   # ajustá los valores si querés; los de por defecto ya funcionan
 docker compose up --build
 ```
 
 - Frontend: http://localhost:8081
 - Backend / Swagger UI: http://localhost:8080/swagger-ui.html
-- MailHog (inspect emails sent by the notification job/test button): http://localhost:8025
-- MySQL: localhost:3306 (`cslm` / `cslm` by default)
+- MailHog (ver los correos que manda el job de notificaciones / el botón de prueba): http://localhost:8025
+- MySQL: localhost:3306 (`cslm` / `cslm` por defecto)
 
-Demo users (seeded by Flyway):
+Usuarios de ejemplo (sembrados por Flyway):
 
-| Username | Password     | Role     |
+| Usuario  | Contraseña   | Rol      |
 |----------|--------------|----------|
 | admin    | Admin123!    | ADMIN    |
 | operator | Operator123! | OPERATOR |
 | viewer   | Viewer123!   | VIEWER   |
 
-Seed data includes 4 applications (Corporate Banking, Mobile Banking, Payments, Treasury), 5
-environments (Desarrollo, Laboratorio Proyectos, Laboratorio Contención, Laboratorio
-Postproducción and the productive Producción — each flagged productive / non-productive), and
-certificates/secrets spanning every semaphore state (green/yellow/orange/red/expired) so the
-dashboard and lists are meaningful on first login.
+Los datos de ejemplo incluyen 4 aplicaciones (Corporate Banking, Mobile Banking, Payments,
+Treasury), 4 equipos responsables, 5 ambientes (Desarrollo, Laboratorio Proyectos, Laboratorio
+Contención, Laboratorio Postproducción y el productivo Producción) y 10 certificados + 5 secretos
+con fechas que cubren todos los estados del semáforo (verde/amarillo/naranja/rojo/vencido), para
+que el dashboard y los listados tengan sentido desde el primer login.
 
-## Running the acceptance flow (CLAUDE.md §26)
+## Recorriendo el flujo de aceptación (CLAUDE.md §26)
 
-1. Log in as `admin`.
-2. Applications → New application.
-3. Environments → New environment (or reuse the seeded "Producción").
-4. Certificates → New certificate, pick the environment above and link the application.
-5. Open the certificate detail → "View dependencies" to see the graph
-   (Certificate → Application → Environment → Deployment location).
-6. Open the application detail to see Application → Environments → Certificates/Secrets.
-7. Edit the certificate's expiration date — the semaphore updates immediately.
-8. Administration is not needed to see it: check `/api/audit-log` (or the audit log is visible
-   via the API) to confirm the `expirationDate` change was recorded.
-9. From the certificate/secret detail page, click "Send test notification" — it is sent through
-   MailHog (view it at http://localhost:8025) and appears in Notifications → history.
+1. Iniciar sesión como `admin`.
+2. Applications → Nueva aplicación.
+3. Environments → Nuevo ambiente (o reutilizar el "Producción" sembrado).
+4. Certificates → Nuevo certificado: elegir el ambiente de arriba y vincular la aplicación,
+   indicando opcionalmente en qué ubicación queda dentro de esa aplicación.
+5. Abrir el detalle del certificado → "Ver dependencias" para ver el grafo
+   (Certificado → Aplicación → Ubicación, y Certificado → Ambiente).
+6. Abrir el detalle de la aplicación para ver Aplicación → Ambientes → Certificados/Secretos.
+7. Editar la fecha de vencimiento del certificado — el semáforo se actualiza al instante.
+8. Revisar `GET /api/audit-log` para confirmar que el cambio de `expirationDate` quedó
+   registrado.
+9. Desde el detalle del certificado/secreto, hacer clic en "Enviar notificación de prueba" — se
+   envía vía MailHog (verlo en http://localhost:8025) y queda en Notifications → histórico.
 
-This exact flow is also covered by an automated integration test
-(`CertificateLifecycleIntegrationTest`).
+Este mismo flujo está cubierto por una prueba de integración automatizada
+(`CertificateLifecycleIntegrationTest`), que además verifica que eliminar un certificado es un
+borrado lógico (la fila sigue en la tabla, marcada como eliminada).
 
-## Running without Docker
+## Cómo ejecutarlo sin Docker
 
-**Backend** (needs Java 21 and a MySQL 8 instance):
+**Backend** (necesita Java 21 y una instancia de MySQL 8):
 ```bash
 cd backend
 DB_HOST=localhost DB_NAME=cslm DB_USERNAME=cslm DB_PASSWORD=cslm ./gradlew bootRun
 ```
 
-**Frontend** (needs Node 20+):
+**Frontend** (necesita Node 20+):
 ```bash
 cd frontend
 npm install
-npm run dev   # proxies /api to http://localhost:8080 by default (see vite.config.ts)
+npm run dev   # hace proxy de /api hacia http://localhost:8080 por defecto (ver vite.config.ts)
 ```
 
 ## Tests
@@ -120,36 +139,50 @@ cd backend
 ./gradlew test
 ```
 
-Includes a unit test for the semaphore thresholds (`SemaphoreServiceTest`) and a full
-`@SpringBootTest` integration test that exercises the acceptance flow end-to-end against an
-in-memory H2 database.
+Incluye un test unitario de los umbrales del semáforo (`SemaphoreServiceTest`) y un test de
+integración `@SpringBootTest` que recorre el flujo de aceptación completo contra una base H2 en
+memoria.
 
-## Environment variables
+## Variables de entorno
 
-See `.env.example` for the full list (database credentials, SMTP, JWT secret/expiration, CORS
-allowed origins, notification schedule). Nothing sensitive is hardcoded in source or images.
+Ver `.env.example` para la lista completa (credenciales de base de datos, SMTP, secreto/expiración
+del JWT, orígenes permitidos por CORS, cron de notificaciones). Nada sensible está escrito en el
+código ni en las imágenes.
 
-## Project structure
+## Plantillas de carga masiva
+
+`docs/import-template/CSLM_Plantilla_Carga_Certificados.xlsx` es la plantilla Excel preparada
+para la futura importación masiva de certificados: una hoja por certificado, otra para la
+relación certificado↔aplicación↔ubicación (un certificado puede repetirse una fila por cada
+aplicación en la que está cargado), y una hoja de catálogos para las listas desplegables. Hoy es
+solo el formato de entrada — todavía no existe el endpoint de importación que la consuma.
+
+## Estructura del proyecto
 
 ```
 CSLM/
 ├── docker-compose.yml
 ├── .env.example
+├── docs/
+│   └── import-template/CSLM_Plantilla_Carga_Certificados.xlsx
 ├── backend/
 │   ├── src/main/java/com/cslm/{config,security,domain,repository,dto,service,controller,
 │   │                            exception,scheduler,audit}
-│   ├── src/main/resources/{application.yml, db/migration/V1__init_schema.sql, V2__seed_data.sql}
+│   ├── src/main/resources/{application.yml, db/migration/V1..V4}
 │   └── src/test/java/com/cslm/...
 └── frontend/
     └── src/{api,components,contexts,layout,pages,types}
 ```
 
-## Known simplifications (MVP scope)
+## Simplificaciones conocidas (alcance MVP)
 
-- Secret Manager/Vault integration is modeled (storage system + external reference) but not
-  actually called — by design, per the spec ("CSLM administra únicamente el metadato").
-- Audit history is exposed via `GET /api/audit-log` (admin-only); there is no dedicated audit
-  screen in the frontend yet.
-- Distributed/idempotent scheduling: the notification job is a single `@Scheduled` task today;
-  its per-(asset, rule, day) de-duplication check means it is already safe to shard or move to a
-  distributed scheduler later without changing behavior.
+- La integración con un Secret Manager/Vault está modelada (sistema de almacenamiento + referencia
+  externa) pero no se invoca realmente — es a propósito, según la especificación ("CSLM administra
+  únicamente el metadato").
+- El historial de auditoría se expone vía `GET /api/audit-log` (solo ADMIN); todavía no hay una
+  pantalla dedicada en el frontend.
+- Programación distribuida/idempotente: el job de notificaciones hoy es una única tarea
+  `@Scheduled`; su verificación de deduplicación por (activo, regla, día) ya lo deja listo para
+  particionarse o moverse a un scheduler distribuido más adelante sin cambiar el comportamiento.
+- La plantilla de carga masiva de certificados existe, pero el endpoint que la procese todavía no
+  está implementado.

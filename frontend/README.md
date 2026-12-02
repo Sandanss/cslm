@@ -2,8 +2,8 @@
 
 Interfaz web de CSLM: consulta y gestión del inventario de certificados y secretos, dashboard con
 semáforo de vencimientos, próximos vencimientos, y vista gráfica de dependencias entre
-certificados/secretos, aplicaciones, ambientes y ubicaciones de despliegue. Consume la API REST
-del backend.
+certificados/secretos, aplicaciones (cada una con la ubicación del activo dentro de ella) y
+ambientes. Consume la API REST del backend.
 
 ## Stack
 
@@ -18,8 +18,8 @@ del backend.
 Login · Dashboard · Certificates (listado / detalle / grafo) · Secrets (listado / detalle — el
 valor real del secreto nunca se muestra) · Applications (listado / detalle agrupado por ambiente
 + grafo) · Environments (CRUD) · Notifications (histórico de correos) · Administration
-(equipos, tipos de activo y ubicación, ubicaciones de despliegue, reglas de notificación,
-umbrales del semáforo, usuarios).
+(equipos, tipos de certificado/secreto, tipos de ubicación, reglas de notificación, umbrales del
+semáforo, usuarios).
 
 ## Requisitos
 
