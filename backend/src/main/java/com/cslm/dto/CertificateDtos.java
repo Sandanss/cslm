@@ -17,7 +17,7 @@ public class CertificateDtos {
             LocalDate issueDate, LocalDate expirationDate,
             Long daysRemaining, String semaphoreStatus,
             Long environmentId, String environmentName,
-            Long teamId, String teamName, String contactEmail,
+            Long teamId, String teamName,
             String notes, String status, String lastChangeReference,
             boolean certificateFilePresent,
             List<CommonDtos.ApplicationSummary> applications,
@@ -32,7 +32,7 @@ public class CertificateDtos {
             LocalDate issueDate,
             @NotNull LocalDate expirationDate,
             @NotNull Long environmentId,
-            Long teamId, String contactEmail, String notes, String status,
+            Long teamId, String notes, String status,
             String lastChangeReference,
             // PEM content of the uploaded certificate file; null/omitted means "keep whatever is stored".
             String certificatePem,

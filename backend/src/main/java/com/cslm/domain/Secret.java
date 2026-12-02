@@ -42,9 +42,6 @@ public class Secret {
     @JoinColumn(name = "team_id")
     private Team team;
 
-    @Column(name = "contact_email")
-    private String contactEmail;
-
     @Column(name = "expiration_date")
     private LocalDate expirationDate;
 

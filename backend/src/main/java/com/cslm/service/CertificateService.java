@@ -104,7 +104,6 @@ public class CertificateService {
                 .orElseThrow(() -> ResourceNotFoundException.of("Environment", request.environmentId())));
         cert.setTeam(request.teamId() == null ? null :
                 teamRepository.findById(request.teamId()).orElseThrow(() -> ResourceNotFoundException.of("Team", request.teamId())));
-        cert.setContactEmail(request.contactEmail());
         cert.setNotes(request.notes());
         cert.setLastChangeReference(request.lastChangeReference());
         if (request.certificatePem() != null) {
@@ -156,7 +155,7 @@ public class CertificateService {
                 semaphoreService.statusFor(c.getExpirationDate()).name(),
                 c.getEnvironment().getId(), c.getEnvironment().getName(),
                 c.getTeam() == null ? null : c.getTeam().getId(),
-                c.getTeam() == null ? null : c.getTeam().getName(), c.getContactEmail(),
+                c.getTeam() == null ? null : c.getTeam().getName(),
                 c.getNotes(), c.getStatus(), c.getLastChangeReference(),
                 c.getCertificatePem() != null,
                 applications, c.getCreatedAt(), c.getUpdatedAt());

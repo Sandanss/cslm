@@ -34,13 +34,13 @@ public class NotificationService {
     private String fromAddress;
 
     /**
-     * Sends the expiration notification for a certificate or secret to its configured contact
-     * email and to every active user belonging to its responsible team, recording the outcome
-     * of each send in notification_history, regardless of success/failure.
+     * Sends the expiration notification for a certificate or secret to every active user
+     * belonging to its responsible team, recording the outcome of each send in
+     * notification_history, regardless of success/failure.
      */
     public List<NotificationHistory> sendExpirationNotification(AssetCategory assetType, Long assetId, String assetName,
                                                                   String applicationNames, String environmentName,
-                                                                  Team team, String contactEmail,
+                                                                  Team team,
                                                                   LocalDate expirationDate, String location,
                                                                   NotificationRule rule) {
         long daysRemaining = semaphoreService.daysRemaining(expirationDate);
@@ -50,7 +50,7 @@ public class NotificationService {
         String body = buildBody(assetType, assetName, applicationNames, environmentName, team,
                 expirationDate, daysRemaining, status, location);
 
-        Set<String> recipients = resolveRecipients(team, contactEmail);
+        Set<String> recipients = resolveRecipients(team);
         if (recipients.isEmpty()) {
             recipients = Set.of(NO_RECIPIENT_PLACEHOLDER);
         }
@@ -88,14 +88,11 @@ public class NotificationService {
     }
 
     /**
-     * Union of the asset's direct contact email and the emails of every active user
-     * belonging to its responsible team, so a team-addressed notification reaches all its members.
+     * Emails of every active user belonging to the asset's responsible team, so a
+     * team-addressed notification reaches all its members.
      */
-    private Set<String> resolveRecipients(Team team, String contactEmail) {
+    private Set<String> resolveRecipients(Team team) {
         Set<String> recipients = new LinkedHashSet<>();
-        if (contactEmail != null && !contactEmail.isBlank()) {
-            recipients.add(contactEmail.trim());
-        }
         if (team != null) {
             userRepository.findByTeam_IdAndActiveTrue(team.getId()).forEach(user -> {
                 String email = user.getEmail();

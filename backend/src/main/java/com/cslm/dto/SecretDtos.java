@@ -14,7 +14,7 @@ public class SecretDtos {
             Long secretTypeId, String secretTypeName,
             String description, String storageSystem, String secretReference,
             Long environmentId, String environmentName,
-            Long teamId, String teamName, String contactEmail,
+            Long teamId, String teamName,
             LocalDate expirationDate, Long daysRemaining, String semaphoreStatus,
             String status, String notes,
             List<CommonDtos.ApplicationSummary> applications,
@@ -25,7 +25,7 @@ public class SecretDtos {
             @NotBlank String name, Long secretTypeId, String description,
             String storageSystem, String secretReference,
             @NotNull Long environmentId,
-            Long teamId, String contactEmail,
+            Long teamId,
             LocalDate expirationDate, String status, String notes,
             List<CommonDtos.ApplicationLinkRequest> applicationLinks
     ) {}

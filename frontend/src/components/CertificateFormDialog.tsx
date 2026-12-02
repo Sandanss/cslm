@@ -119,7 +119,6 @@ export default function CertificateFormDialog({ open, onClose, onSaved, certific
       expirationDate: form.expirationDate,
       environmentId: form.environmentId,
       teamId: form.teamId || null,
-      contactEmail: form.contactEmail || null,
       notes: form.notes || null,
       status: form.status || 'ACTIVE',
       lastChangeReference: form.lastChangeReference || null,
@@ -268,9 +267,6 @@ export default function CertificateFormDialog({ open, onClose, onSaved, certific
               value={form.expirationDate || ''}
               onChange={(e) => set('expirationDate', e.target.value)}
             />
-          </Grid>
-          <Grid item xs={12} sm={6}>
-            <TextField label="Correo de contacto" fullWidth value={form.contactEmail || ''} onChange={(e) => set('contactEmail', e.target.value)} />
           </Grid>
           <Grid item xs={12} sm={6}>
             <TextField

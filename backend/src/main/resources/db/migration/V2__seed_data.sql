@@ -104,67 +104,67 @@ FROM teams t WHERE t.name = 'Treasury IT';
 -- Certificates
 -- Reference date used to pick demo dates: 2026-09-05 (today)
 -- ---------------------------------------------------------------------
-INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, contact_email, notes, status)
-SELECT 'api-prod', 'corporate-api-prod', at.id, 'api.corporatebanking.example.com', 'CN=api.corporatebanking.example.com,O=Example Corp', 'DigiCert Global CA', 'AA1122334455', 'RSA', 2048, '2025-04-20', '2027-04-20', e.id, t.id, 'jane.smith@example.com', 'Primary public API certificate', 'ACTIVE'
+INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, notes, status)
+SELECT 'api-prod', 'corporate-api-prod', at.id, 'api.corporatebanking.example.com', 'CN=api.corporatebanking.example.com,O=Example Corp', 'DigiCert Global CA', 'AA1122334455', 'RSA', 2048, '2025-04-20', '2027-04-20', e.id, t.id, 'Primary public API certificate', 'ACTIVE'
 FROM asset_types at, environments e, teams t WHERE at.category='CERTIFICATE' AND at.code='TLS_SERVER' AND e.code='PRODUCCION' AND t.name='Core Banking';
 
-INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, contact_email, notes, status)
-SELECT 'payments-prod', 'payments-gateway-prod', at.id, 'gateway.payments.example.com', 'CN=gateway.payments.example.com,O=Example Corp', 'DigiCert Global CA', 'BB2233445566', 'RSA', 2048, '2025-11-20', '2026-11-20', e.id, t.id, 'ana.torres@example.com', 'Payment gateway inbound TLS', 'ACTIVE'
+INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, notes, status)
+SELECT 'payments-prod', 'payments-gateway-prod', at.id, 'gateway.payments.example.com', 'CN=gateway.payments.example.com,O=Example Corp', 'DigiCert Global CA', 'BB2233445566', 'RSA', 2048, '2025-11-20', '2026-11-20', e.id, t.id, 'Payment gateway inbound TLS', 'ACTIVE'
 FROM asset_types at, environments e, teams t WHERE at.category='CERTIFICATE' AND at.code='TLS_SERVER' AND e.code='PRODUCCION' AND t.name='Payments Engineering';
 
-INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, contact_email, notes, status)
-SELECT 'mobile-prod', 'mobile-api-prod', at.id, 'api.mobilebanking.example.com', 'CN=api.mobilebanking.example.com,O=Example Corp', 'DigiCert Global CA', 'CC3344556677', 'ECDSA', 256, '2024-09-20', '2026-09-20', e.id, t.id, 'carlos.ruiz@example.com', 'Mobile API TLS certificate', 'ACTIVE'
+INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, notes, status)
+SELECT 'mobile-prod', 'mobile-api-prod', at.id, 'api.mobilebanking.example.com', 'CN=api.mobilebanking.example.com,O=Example Corp', 'DigiCert Global CA', 'CC3344556677', 'ECDSA', 256, '2024-09-20', '2026-09-20', e.id, t.id, 'Mobile API TLS certificate', 'ACTIVE'
 FROM asset_types at, environments e, teams t WHERE at.category='CERTIFICATE' AND at.code='TLS_SERVER' AND e.code='PRODUCCION' AND t.name='Core Banking';
 
-INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, contact_email, notes, status)
-SELECT 'corporate-prod', 'corporate-web-prod', at.id, 'www.corporatebanking.example.com', 'CN=www.corporatebanking.example.com,O=Example Corp', 'DigiCert Global CA', 'DD4455667788', 'RSA', 2048, '2024-09-10', '2026-09-10', e.id, t.id, 'jane.smith@example.com', 'Public web front-end certificate - renewal in progress', 'ACTIVE'
+INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, notes, status)
+SELECT 'corporate-prod', 'corporate-web-prod', at.id, 'www.corporatebanking.example.com', 'CN=www.corporatebanking.example.com,O=Example Corp', 'DigiCert Global CA', 'DD4455667788', 'RSA', 2048, '2024-09-10', '2026-09-10', e.id, t.id, 'Public web front-end certificate - renewal in progress', 'ACTIVE'
 FROM asset_types at, environments e, teams t WHERE at.category='CERTIFICATE' AND at.code='TLS_SERVER' AND e.code='PRODUCCION' AND t.name='Core Banking';
 
-INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, contact_email, notes, status)
-SELECT 'legacy-prod', 'treasury-legacy-prod', at.id, 'treasury-legacy.example.com', 'CN=treasury-legacy.example.com,O=Example Corp', 'Internal CA', 'EE5566778899', 'RSA', 2048, '2024-08-20', '2026-08-20', e.id, t.id, 'mark.lee@example.com', 'Legacy system pending decommission', 'ACTIVE'
+INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, notes, status)
+SELECT 'legacy-prod', 'treasury-legacy-prod', at.id, 'treasury-legacy.example.com', 'CN=treasury-legacy.example.com,O=Example Corp', 'Internal CA', 'EE5566778899', 'RSA', 2048, '2024-08-20', '2026-08-20', e.id, t.id, 'Legacy system pending decommission', 'ACTIVE'
 FROM asset_types at, environments e, teams t WHERE at.category='CERTIFICATE' AND at.code='TLS_SERVER' AND e.code='PRODUCCION' AND t.name='Treasury IT';
 
-INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, contact_email, notes, status)
-SELECT 'corporate-qa', 'corporate-api-qa', at.id, 'api-qa.corporatebanking.example.com', 'CN=api-qa.corporatebanking.example.com,O=Example Corp', 'Internal CA', 'FF6677889900', 'RSA', 2048, '2025-10-01', '2026-10-01', e.id, t.id, 'jane.smith@example.com', 'QA replica of production API certificate', 'ACTIVE'
+INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, notes, status)
+SELECT 'corporate-qa', 'corporate-api-qa', at.id, 'api-qa.corporatebanking.example.com', 'CN=api-qa.corporatebanking.example.com,O=Example Corp', 'Internal CA', 'FF6677889900', 'RSA', 2048, '2025-10-01', '2026-10-01', e.id, t.id, 'QA replica of production API certificate', 'ACTIVE'
 FROM asset_types at, environments e, teams t WHERE at.category='CERTIFICATE' AND at.code='TLS_SERVER' AND e.code='LAB_PROYECTOS' AND t.name='Core Banking';
 
-INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, contact_email, notes, status)
-SELECT 'corporate-dev', 'corporate-api-dev', at.id, 'api-dev.corporatebanking.example.com', 'CN=api-dev.corporatebanking.example.com,O=Example Corp', 'Internal CA', 'GG7788990011', 'RSA', 2048, '2026-01-15', '2027-01-15', e.id, t.id, 'jane.smith@example.com', 'Development self-signed certificate', 'ACTIVE'
+INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, notes, status)
+SELECT 'corporate-dev', 'corporate-api-dev', at.id, 'api-dev.corporatebanking.example.com', 'CN=api-dev.corporatebanking.example.com,O=Example Corp', 'Internal CA', 'GG7788990011', 'RSA', 2048, '2026-01-15', '2027-01-15', e.id, t.id, 'Development self-signed certificate', 'ACTIVE'
 FROM asset_types at, environments e, teams t WHERE at.category='CERTIFICATE' AND at.code='TLS_SERVER' AND e.code='DESARROLLO' AND t.name='Core Banking';
 
-INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, contact_email, notes, status)
-SELECT 'mobile-qa', 'mobile-api-qa', at.id, 'api-qa.mobilebanking.example.com', 'CN=api-qa.mobilebanking.example.com,O=Example Corp', 'Internal CA', 'HH8899001122', 'ECDSA', 256, '2025-12-01', '2026-12-01', e.id, t.id, 'carlos.ruiz@example.com', 'QA mobile API certificate', 'ACTIVE'
+INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, notes, status)
+SELECT 'mobile-qa', 'mobile-api-qa', at.id, 'api-qa.mobilebanking.example.com', 'CN=api-qa.mobilebanking.example.com,O=Example Corp', 'Internal CA', 'HH8899001122', 'ECDSA', 256, '2025-12-01', '2026-12-01', e.id, t.id, 'QA mobile API certificate', 'ACTIVE'
 FROM asset_types at, environments e, teams t WHERE at.category='CERTIFICATE' AND at.code='TLS_SERVER' AND e.code='LAB_PROYECTOS' AND t.name='Core Banking';
 
-INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, contact_email, notes, status)
-SELECT 'payments-dr', 'payments-gateway-dr', at.id, 'gateway-dr.payments.example.com', 'CN=gateway-dr.payments.example.com,O=Example Corp', 'DigiCert Global CA', 'II9900112233', 'RSA', 2048, '2026-03-01', '2027-03-01', e.id, t.id, 'ana.torres@example.com', 'DR site payment gateway certificate', 'ACTIVE'
+INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, notes, status)
+SELECT 'payments-dr', 'payments-gateway-dr', at.id, 'gateway-dr.payments.example.com', 'CN=gateway-dr.payments.example.com,O=Example Corp', 'DigiCert Global CA', 'II9900112233', 'RSA', 2048, '2026-03-01', '2027-03-01', e.id, t.id, 'DR site payment gateway certificate', 'ACTIVE'
 FROM asset_types at, environments e, teams t WHERE at.category='CERTIFICATE' AND at.code='TLS_SERVER' AND e.code='LAB_CONTENCION' AND t.name='Payments Engineering';
 
-INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, contact_email, notes, status)
-SELECT 'treasury-staging', 'treasury-api-staging', at.id, 'api-staging.treasury.example.com', 'CN=api-staging.treasury.example.com,O=Example Corp', 'Internal CA', 'JJ0011223344', 'RSA', 2048, '2025-09-25', '2026-09-25', e.id, t.id, 'mark.lee@example.com', 'Staging environment ahead of legacy decommission', 'ACTIVE'
+INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, notes, status)
+SELECT 'treasury-staging', 'treasury-api-staging', at.id, 'api-staging.treasury.example.com', 'CN=api-staging.treasury.example.com,O=Example Corp', 'Internal CA', 'JJ0011223344', 'RSA', 2048, '2025-09-25', '2026-09-25', e.id, t.id, 'Staging environment ahead of legacy decommission', 'ACTIVE'
 FROM asset_types at, environments e, teams t WHERE at.category='CERTIFICATE' AND at.code='TLS_SERVER' AND e.code='LAB_POSTPRODUCCION' AND t.name='Treasury IT';
 
 -- ---------------------------------------------------------------------
 -- Secrets
 -- ---------------------------------------------------------------------
-INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, team_id, contact_email, expiration_date, status, notes)
-SELECT 'corporate-db-cred', st.id, 'Database credential for corporate banking primary DB', 'HashiCorp Vault', 'secret/corporate-banking/db', e.id, t.id, 'jane.smith@example.com', NULL, 'ACTIVE', 'Rotated quarterly via Vault policy'
+INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, team_id, expiration_date, status, notes)
+SELECT 'corporate-db-cred', st.id, 'Database credential for corporate banking primary DB', 'HashiCorp Vault', 'secret/corporate-banking/db', e.id, t.id, NULL, 'ACTIVE', 'Rotated quarterly via Vault policy'
 FROM asset_types st, environments e, teams t WHERE st.category='SECRET' AND st.code='DATABASE_CREDENTIAL' AND e.code='PRODUCCION' AND t.name='Core Banking';
 
-INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, team_id, contact_email, expiration_date, status, notes)
-SELECT 'payments-api-key', st.id, 'API key for card network integration', 'AWS Secrets Manager', 'arn:aws:secretsmanager:us-east-1:123456789012:secret:payments/api-key', e.id, t.id, 'ana.torres@example.com', '2026-10-05', 'ACTIVE', 'Rotate before expiration per vendor policy'
+INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, team_id, expiration_date, status, notes)
+SELECT 'payments-api-key', st.id, 'API key for card network integration', 'AWS Secrets Manager', 'arn:aws:secretsmanager:us-east-1:123456789012:secret:payments/api-key', e.id, t.id, '2026-10-05', 'ACTIVE', 'Rotate before expiration per vendor policy'
 FROM asset_types st, environments e, teams t WHERE st.category='SECRET' AND st.code='API_KEY' AND e.code='PRODUCCION' AND t.name='Payments Engineering';
 
-INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, team_id, contact_email, expiration_date, status, notes)
-SELECT 'mobile-oauth-secret', st.id, 'OAuth2 client secret for mobile app backend', 'Azure Key Vault', 'https://cslm-kv.vault.azure.net/secrets/mobile-oauth-client', e.id, t.id, 'carlos.ruiz@example.com', '2026-09-12', 'ACTIVE', 'Consumed by mobile BFF service'
+INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, team_id, expiration_date, status, notes)
+SELECT 'mobile-oauth-secret', st.id, 'OAuth2 client secret for mobile app backend', 'Azure Key Vault', 'https://cslm-kv.vault.azure.net/secrets/mobile-oauth-client', e.id, t.id, '2026-09-12', 'ACTIVE', 'Consumed by mobile BFF service'
 FROM asset_types st, environments e, teams t WHERE st.category='SECRET' AND st.code='OAUTH_CLIENT_SECRET' AND e.code='PRODUCCION' AND t.name='Core Banking';
 
-INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, team_id, contact_email, expiration_date, status, notes)
-SELECT 'treasury-service-account', st.id, 'Service account used by treasury batch jobs', 'HashiCorp Vault', 'secret/treasury/svc-account', e.id, t.id, 'mark.lee@example.com', NULL, 'ACTIVE', 'No expiration - monitored manually'
+INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, team_id, expiration_date, status, notes)
+SELECT 'treasury-service-account', st.id, 'Service account used by treasury batch jobs', 'HashiCorp Vault', 'secret/treasury/svc-account', e.id, t.id, NULL, 'ACTIVE', 'No expiration - monitored manually'
 FROM asset_types st, environments e, teams t WHERE st.category='SECRET' AND st.code='SERVICE_ACCOUNT' AND e.code='DESARROLLO' AND t.name='Treasury IT';
 
-INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, team_id, contact_email, expiration_date, status, notes)
-SELECT 'corporate-encryption-key', st.id, 'Field-level encryption key for PII data', 'HashiCorp Vault', 'secret/corporate-banking/enc-key', e.id, t.id, 'jane.smith@example.com', '2027-06-01', 'ACTIVE', 'Used by data-at-rest encryption module'
+INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, team_id, expiration_date, status, notes)
+SELECT 'corporate-encryption-key', st.id, 'Field-level encryption key for PII data', 'HashiCorp Vault', 'secret/corporate-banking/enc-key', e.id, t.id, '2027-06-01', 'ACTIVE', 'Used by data-at-rest encryption module'
 FROM asset_types st, environments e, teams t WHERE st.category='SECRET' AND st.code='ENCRYPTION_KEY' AND e.code='LAB_PROYECTOS' AND t.name='Core Banking';
 
 -- ---------------------------------------------------------------------

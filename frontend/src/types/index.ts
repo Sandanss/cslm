@@ -56,7 +56,6 @@ export interface Certificate {
   environmentName: string;
   teamId: number | null;
   teamName: string | null;
-  contactEmail: string | null;
   notes: string | null;
   status: string;
   lastChangeReference: string | null;
@@ -78,7 +77,6 @@ export interface Secret {
   environmentName: string;
   teamId: number | null;
   teamName: string | null;
-  contactEmail: string | null;
   expirationDate: string | null;
   daysRemaining: number;
   semaphoreStatus: SemaphoreStatus;

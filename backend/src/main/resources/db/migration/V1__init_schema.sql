@@ -136,7 +136,6 @@ CREATE TABLE certificates (
     expiration_date     DATE NOT NULL,
     environment_id      BIGINT NOT NULL,
     team_id             BIGINT,
-    contact_email       VARCHAR(255),
     notes               VARCHAR(2000),
     status              VARCHAR(20) NOT NULL DEFAULT 'ACTIVE', -- lifecycle: ACTIVE, REVOKED, RENEWED, RETIRED
     created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -165,7 +164,6 @@ CREATE TABLE secrets (
     secret_reference  VARCHAR(500), -- external id/path, never the real value
     environment_id    BIGINT NOT NULL,
     team_id           BIGINT,
-    contact_email     VARCHAR(255),
     expiration_date   DATE,
     status            VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
     notes             VARCHAR(2000),

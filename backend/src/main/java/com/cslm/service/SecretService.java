@@ -85,7 +85,6 @@ public class SecretService {
                 .orElseThrow(() -> ResourceNotFoundException.of("Environment", request.environmentId())));
         secret.setTeam(request.teamId() == null ? null :
                 teamRepository.findById(request.teamId()).orElseThrow(() -> ResourceNotFoundException.of("Team", request.teamId())));
-        secret.setContactEmail(request.contactEmail());
         secret.setExpirationDate(request.expirationDate());
         secret.setNotes(request.notes());
         if (request.status() != null) {
@@ -131,7 +130,7 @@ public class SecretService {
                 s.getDescription(), s.getStorageSystem(), s.getSecretReference(),
                 s.getEnvironment().getId(), s.getEnvironment().getName(),
                 s.getTeam() == null ? null : s.getTeam().getId(),
-                s.getTeam() == null ? null : s.getTeam().getName(), s.getContactEmail(),
+                s.getTeam() == null ? null : s.getTeam().getName(),
                 s.getExpirationDate(), semaphoreService.daysRemaining(s.getExpirationDate()),
                 semaphoreService.statusFor(s.getExpirationDate()).name(),
                 s.getStatus(), s.getNotes(), applications, s.getCreatedAt(), s.getUpdatedAt());

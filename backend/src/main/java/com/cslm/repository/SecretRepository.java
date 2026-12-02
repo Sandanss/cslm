@@ -21,8 +21,7 @@ public interface SecretRepository extends JpaRepository<Secret, Long> {
             "   where aa.assetType = com.cslm.domain.AssetCategory.SECRET and aa.application.id = :applicationId)) and " +
             "(:search is null or lower(s.name) like lower(concat('%',:search,'%')) " +
             "   or lower(s.description) like lower(concat('%',:search,'%')) " +
-            "   or lower(s.storageSystem) like lower(concat('%',:search,'%')) " +
-            "   or lower(s.contactEmail) like lower(concat('%',:search,'%')))")
+            "   or lower(s.storageSystem) like lower(concat('%',:search,'%')))")
     Page<Secret> search(@Param("environmentId") Long environmentId,
                          @Param("production") Boolean production,
                          @Param("status") String status,

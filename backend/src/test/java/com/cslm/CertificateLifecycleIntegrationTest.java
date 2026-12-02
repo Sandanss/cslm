@@ -86,7 +86,6 @@ class CertificateLifecycleIntegrationTest {
                 "name", "it-test-cert",
                 "expirationDate", LocalDate.now().plusDays(15).toString(),
                 "environmentId", environmentId,
-                "contactEmail", "owner@example.com",
                 "applicationLinks", List.of(Map.of("applicationId", applicationId)));
         ResponseEntity<Map> certResponse = postJson("/api/certificates", certPayload);
         assertThat(certResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -117,8 +116,7 @@ class CertificateLifecycleIntegrationTest {
         Map<String, Object> updatePayload = Map.of(
                 "name", "it-test-cert",
                 "expirationDate", LocalDate.now().plusDays(200).toString(),
-                "environmentId", environmentId,
-                "contactEmail", "owner@example.com");
+                "environmentId", environmentId);
         HttpHeaders headers = authHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         ResponseEntity<Map> updateResponse = restTemplate.exchange(
@@ -158,7 +156,6 @@ class CertificateLifecycleIntegrationTest {
                 "name", "dup-key-cert",
                 "expirationDate", LocalDate.now().plusDays(15).toString(),
                 "environmentId", environmentId,
-                "contactEmail", "owner@example.com",
                 "applicationLinks", List.of(Map.of("applicationId", applicationId)));
         Long certificateId = ((Number) postJson("/api/certificates", certPayload).getBody().get("id")).longValue();
 
@@ -169,7 +166,6 @@ class CertificateLifecycleIntegrationTest {
                 "name", "dup-key-cert",
                 "expirationDate", LocalDate.now().plusDays(200).toString(),
                 "environmentId", environmentId,
-                "contactEmail", "owner@example.com",
                 "applicationLinks", List.of(Map.of("applicationId", applicationId)));
         HttpHeaders headers = authHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);

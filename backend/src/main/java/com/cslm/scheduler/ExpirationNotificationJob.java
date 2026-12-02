@@ -54,21 +54,21 @@ public class ExpirationNotificationJob {
         int sent = 0;
         for (Certificate cert : certificateRepository.findAll()) {
             sent += processAsset(rules, "CERTIFICATE", AssetCategory.CERTIFICATE, cert.getId(), cert.getName(),
-                    cert.getExpirationDate(), cert.getEnvironment().getName(), cert.getTeam(), cert.getContactEmail());
+                    cert.getExpirationDate(), cert.getEnvironment().getName(), cert.getTeam());
         }
         for (Secret secret : secretRepository.findAll()) {
             if (secret.getExpirationDate() == null) {
                 continue;
             }
             sent += processAsset(rules, "SECRET", AssetCategory.SECRET, secret.getId(), secret.getName(),
-                    secret.getExpirationDate(), secret.getEnvironment().getName(), secret.getTeam(), secret.getContactEmail());
+                    secret.getExpirationDate(), secret.getEnvironment().getName(), secret.getTeam());
         }
         log.info("Expiration notification job finished: {} email(s) sent", sent);
     }
 
     private int processAsset(List<NotificationRule> rules, String category, AssetCategory assetType, Long assetId,
                               String name, java.time.LocalDate expirationDate, String environmentName,
-                              Team team, String contactEmail) {
+                              Team team) {
         if (expirationDate == null) {
             return 0;
         }
@@ -89,7 +89,7 @@ public class ExpirationNotificationJob {
                     .map(aa -> aa.getLocationType().getName()).distinct().collect(Collectors.joining(", "));
 
             List<NotificationHistory> histories = notificationService.sendExpirationNotification(assetType, assetId,
-                    name, applicationNames, environmentName, team, contactEmail, expirationDate, location, rule);
+                    name, applicationNames, environmentName, team, expirationDate, location, rule);
             sent += (int) histories.stream().filter(h -> "SENT".equals(h.getStatus())).count();
         }
         return sent;

@@ -60,9 +60,6 @@ public class Certificate {
     @JoinColumn(name = "team_id")
     private Team team;
 
-    @Column(name = "contact_email")
-    private String contactEmail;
-
     @Column(length = 2000)
     private String notes;
 

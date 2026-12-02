@@ -94,7 +94,6 @@ export default function SecretDetailPage() {
           <Grid item xs={12} md={4}>
             <Field label="Fecha de vencimiento" value={secret.expirationDate || 'Sin vencimiento'} />
             <Field label="Equipo responsable" value={secret.teamName} />
-            <Field label="Correo de contacto" value={secret.contactEmail} />
           </Grid>
           <Grid item xs={12} md={4}>
             <Typography variant="caption" color="text.secondary" display="block">

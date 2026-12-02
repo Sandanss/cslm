@@ -75,7 +75,6 @@ export default function SecretFormDialog({ open, onClose, onSaved, secret, envir
       secretReference: form.secretReference || null,
       environmentId: form.environmentId,
       teamId: form.teamId || null,
-      contactEmail: form.contactEmail || null,
       expirationDate: form.expirationDate || null,
       status: form.status || 'ACTIVE',
       notes: form.notes || null,
@@ -148,9 +147,6 @@ export default function SecretFormDialog({ open, onClose, onSaved, secret, envir
               value={form.expirationDate || ''}
               onChange={(e) => set('expirationDate', e.target.value)}
             />
-          </Grid>
-          <Grid item xs={12} sm={6}>
-            <TextField label="Correo de contacto" fullWidth value={form.contactEmail || ''} onChange={(e) => set('contactEmail', e.target.value)} />
           </Grid>
           <Grid item xs={12} sm={6}>
             <TextField select label="Equipo responsable" fullWidth value={form.teamId || ''} onChange={(e) => set('teamId', e.target.value)}>
