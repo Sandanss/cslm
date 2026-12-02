@@ -21,6 +21,13 @@ public class CertificateDtos {
             String notes, String status, String lastChangeReference,
             boolean certificateFilePresent,
             List<CommonDtos.ApplicationSummary> applications,
+            // The certificate that issued this one (its intermediate/root CA), when that CA is
+            // itself tracked in CSLM - null if unset or if it was only ever recorded as free text
+            // in `issuer`.
+            CommonDtos.CertificateChainSummary issuerCertificate,
+            // Certificates issued BY this one, when it is itself a CA - lets you see what breaks
+            // if this intermediate/root expires.
+            List<CommonDtos.CertificateChainSummary> issuedCertificates,
             LocalDateTime createdAt, LocalDateTime updatedAt
     ) {}
 
@@ -36,6 +43,8 @@ public class CertificateDtos {
             String lastChangeReference,
             // PEM content of the uploaded certificate file; null/omitted means "keep whatever is stored".
             String certificatePem,
+            // Another certificate already in CSLM that issued this one (its intermediate/root CA).
+            Long issuerCertificateId,
             List<CommonDtos.ApplicationLinkRequest> applicationLinks
     ) {}
 

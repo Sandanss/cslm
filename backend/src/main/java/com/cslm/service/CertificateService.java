@@ -7,6 +7,7 @@ import com.cslm.dto.CertificateDtos.CertificateRequest;
 import com.cslm.dto.CertificateDtos.CertificateResponse;
 import com.cslm.dto.CommonDtos.ApplicationLinkRequest;
 import com.cslm.dto.CommonDtos.ApplicationSummary;
+import com.cslm.dto.CommonDtos.CertificateChainSummary;
 import com.cslm.exception.BadRequestException;
 import com.cslm.exception.ResourceNotFoundException;
 import com.cslm.repository.*;
@@ -16,6 +17,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -63,6 +65,7 @@ public class CertificateService {
         auditService.logFieldChange("Certificate", id, "expirationDate", cert.getExpirationDate(), request.expirationDate());
         auditService.logFieldChange("Certificate", id, "status", cert.getStatus(), request.status());
         auditService.logFieldChange("Certificate", id, "lastChangeReference", cert.getLastChangeReference(), request.lastChangeReference());
+        auditService.logFieldChange("Certificate", id, "issuerCertificateId", cert.getIssuerCertificateId(), request.issuerCertificateId());
         applyRequest(cert, request);
         cert = certificateRepository.save(cert);
         if (request.applicationLinks() != null) {
@@ -112,6 +115,7 @@ public class CertificateService {
                 teamRepository.findById(request.teamId()).orElseThrow(() -> ResourceNotFoundException.of("Team", request.teamId())));
         cert.setNotes(request.notes());
         cert.setLastChangeReference(request.lastChangeReference());
+        cert.setIssuerCertificateId(validateIssuer(cert, request.issuerCertificateId()));
         if (request.certificatePem() != null) {
             cert.setCertificatePem(request.certificatePem());
         }
@@ -123,6 +127,34 @@ public class CertificateService {
         } else if (cert.getStatus() == null) {
             cert.setStatus("ACTIVE");
         }
+    }
+
+    // Resolves and validates the issuer certificate reference: it must exist, a certificate can't
+    // be its own issuer, and it can't create a cycle up the chain (A issued by B issued by A...).
+    private Long validateIssuer(Certificate cert, Long issuerCertificateId) {
+        if (issuerCertificateId == null) {
+            return null;
+        }
+        if (issuerCertificateId.equals(cert.getId())) {
+            throw new BadRequestException("A certificate cannot be its own issuer");
+        }
+        if (!certificateRepository.existsById(issuerCertificateId)) {
+            throw ResourceNotFoundException.of("Certificate", issuerCertificateId);
+        }
+        if (cert.getId() != null) {
+            Set<Long> seen = new HashSet<>();
+            Long current = issuerCertificateId;
+            while (current != null) {
+                if (current.equals(cert.getId())) {
+                    throw new BadRequestException("This issuer would create a circular certificate chain");
+                }
+                if (!seen.add(current)) {
+                    break; // pre-existing cycle elsewhere in the data; stop walking rather than loop forever
+                }
+                current = certificateRepository.findById(current).map(Certificate::getIssuerCertificateId).orElse(null);
+            }
+        }
+        return issuerCertificateId;
     }
 
     private void syncApplicationLinks(Long certificateId, List<ApplicationLinkRequest> applicationLinks) {
@@ -154,6 +186,14 @@ public class CertificateService {
                         aa.getIsPrimary()))
                 .toList();
 
+        CertificateChainSummary issuerCertificate = c.getIssuerCertificateId() == null ? null :
+                certificateRepository.findById(c.getIssuerCertificateId()).map(this::toChainSummary).orElse(null);
+
+        List<CertificateChainSummary> issuedCertificates = certificateRepository
+                .findByIssuerCertificateId(c.getId()).stream()
+                .map(this::toChainSummary)
+                .toList();
+
         return new CertificateResponse(
                 c.getId(), c.getName(), c.getAlias(),
                 c.getCertificateType() == null ? null : c.getCertificateType().getId(),
@@ -167,6 +207,12 @@ public class CertificateService {
                 c.getTeam() == null ? null : c.getTeam().getName(),
                 c.getNotes(), c.getStatus(), c.getLastChangeReference(),
                 c.getCertificatePem() != null,
-                applications, c.getCreatedAt(), c.getUpdatedAt());
+                applications, issuerCertificate, issuedCertificates, c.getCreatedAt(), c.getUpdatedAt());
+    }
+
+    private CertificateChainSummary toChainSummary(Certificate c) {
+        return new CertificateChainSummary(c.getId(), c.getName(), c.getExpirationDate(),
+                semaphoreService.daysRemaining(c.getExpirationDate()),
+                semaphoreService.statusFor(c.getExpirationDate()).name());
     }
 }

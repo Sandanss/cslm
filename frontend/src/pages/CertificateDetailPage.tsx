@@ -152,6 +152,51 @@ export default function CertificateDetailPage() {
         </Grid>
       </Paper>
 
+      {(cert.issuerCertificate || cert.issuedCertificates.length > 0) && (
+        <Paper variant="outlined" sx={{ p: 3, mb: 3 }}>
+          <Typography variant="h6" gutterBottom>
+            Cadena de certificación
+          </Typography>
+          {cert.issuerCertificate && (
+            <Box sx={{ mb: cert.issuedCertificates.length > 0 ? 2 : 0 }}>
+              <Typography variant="caption" color="text.secondary" display="block" gutterBottom>
+                Emitido por (intermedia/raíz registrada en CSLM)
+              </Typography>
+              <Chip
+                component={RouterLink}
+                to={`/certificates/${cert.issuerCertificate.id}`}
+                clickable
+                size="small"
+                sx={{ mr: 1 }}
+                label={cert.issuerCertificate.name}
+              />
+              <SemaphoreChip status={cert.issuerCertificate.semaphoreStatus} days={cert.issuerCertificate.daysRemaining} />
+            </Box>
+          )}
+          {cert.issuedCertificates.length > 0 && (
+            <Box>
+              <Typography variant="caption" color="text.secondary" display="block" gutterBottom>
+                Certificados que emite este (se verían afectados si este vence o se revoca)
+              </Typography>
+              <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
+                {cert.issuedCertificates.map((issued) => (
+                  <Stack key={issued.id} direction="row" spacing={0.5} alignItems="center">
+                    <Chip
+                      component={RouterLink}
+                      to={`/certificates/${issued.id}`}
+                      clickable
+                      size="small"
+                      label={issued.name}
+                    />
+                    <SemaphoreChip status={issued.semaphoreStatus} days={issued.daysRemaining} />
+                  </Stack>
+                ))}
+              </Stack>
+            </Box>
+          )}
+        </Paper>
+      )}
+
       <CertificateFormDialog
         open={editOpen}
         onClose={() => setEditOpen(false)}

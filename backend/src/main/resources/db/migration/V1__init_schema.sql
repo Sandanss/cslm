@@ -129,6 +129,9 @@ CREATE TABLE certificates (
     common_name         VARCHAR(255),
     subject             VARCHAR(500),
     issuer              VARCHAR(500),
+    -- Issuing certificate (its intermediate/root CA) when that CA is itself tracked in CSLM,
+    -- so an expiring intermediate can be flagged instead of only living as free text in `issuer`.
+    issuer_certificate_id BIGINT,
     serial_number       VARCHAR(255),
     algorithm           VARCHAR(100),
     key_size            INT,
@@ -145,7 +148,8 @@ CREATE TABLE certificates (
     deleted_at          DATETIME NULL,
     CONSTRAINT fk_certificates_type FOREIGN KEY (certificate_type_id) REFERENCES asset_types(id),
     CONSTRAINT fk_certificates_environment FOREIGN KEY (environment_id) REFERENCES environments(id),
-    CONSTRAINT fk_certificates_team FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE SET NULL
+    CONSTRAINT fk_certificates_team FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE SET NULL,
+    CONSTRAINT fk_certificates_issuer FOREIGN KEY (issuer_certificate_id) REFERENCES certificates(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE INDEX idx_certificates_name ON certificates(name);
@@ -154,6 +158,7 @@ CREATE INDEX idx_certificates_serial ON certificates(serial_number);
 CREATE INDEX idx_certificates_cn ON certificates(common_name);
 CREATE INDEX idx_certificates_expiration ON certificates(expiration_date);
 CREATE INDEX idx_certificates_environment ON certificates(environment_id);
+CREATE INDEX idx_certificates_issuer ON certificates(issuer_certificate_id);
 CREATE INDEX idx_certificates_deleted ON certificates(deleted);
 
 -- ---------------------------------------------------------------------

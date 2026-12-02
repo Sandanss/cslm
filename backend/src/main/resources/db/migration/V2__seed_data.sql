@@ -145,6 +145,27 @@ SELECT 'treasury-staging', 'treasury-api-staging', at.id, 'api-staging.treasury.
 FROM asset_types at, environments e, teams t WHERE at.category='CERTIFICATE' AND at.code='TLS_SERVER' AND e.code='LAB_POSTPRODUCCION' AND t.name='Treasury IT';
 
 -- ---------------------------------------------------------------------
+-- Internal CA chain (root + intermediate), tracked as certificates in their
+-- own right so an expiring intermediate can be flagged instead of only
+-- living as free text in `issuer`. The intermediate below is deliberately
+-- close to expiring (~orange) even though the leaf certificate it issues
+-- ("corporate-dev") is still green - exactly the gap this relation covers.
+-- ---------------------------------------------------------------------
+INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, notes, status)
+SELECT 'internal-root-ca', 'internal-root-ca', at.id, 'Internal Root CA', 'CN=Internal Root CA,O=Example Corp', 'Internal Root CA', 'ROOT0001', 'RSA', 4096, '2015-01-01', '2035-01-01', e.id, t.id, 'Root CA interna - ancla de confianza', 'ACTIVE'
+FROM asset_types at, environments e, teams t WHERE at.category='CERTIFICATE' AND at.code='CA_ROOT' AND e.code='PRODUCCION' AND t.name='Platform Security';
+
+INSERT INTO certificates (name, alias, certificate_type_id, common_name, subject, issuer, issuer_certificate_id, serial_number, algorithm, key_size, issue_date, expiration_date, environment_id, team_id, notes, status)
+SELECT 'internal-intermediate-ca', 'internal-intermediate-ca', at.id, 'Internal Intermediate CA', 'CN=Internal Intermediate CA,O=Example Corp', 'Internal Root CA', root.id, 'INT0001', 'RSA', 2048, '2024-01-10', '2026-12-25', e.id, t.id, 'Intermedia interna - emite certificados TLS internos', 'ACTIVE'
+FROM asset_types at, environments e, teams t, certificates root
+WHERE at.category='CERTIFICATE' AND at.code='CA_INTERMEDIATE' AND e.code='PRODUCCION' AND t.name='Platform Security' AND root.name='internal-root-ca';
+
+UPDATE certificates c
+JOIN certificates ica ON ica.name = 'internal-intermediate-ca'
+SET c.issuer_certificate_id = ica.id, c.issuer = 'Internal Intermediate CA'
+WHERE c.name = 'corporate-dev';
+
+-- ---------------------------------------------------------------------
 -- Secrets
 -- ---------------------------------------------------------------------
 INSERT INTO secrets (name, secret_type_id, description, storage_system, secret_reference, environment_id, team_id, expiration_date, status, notes)

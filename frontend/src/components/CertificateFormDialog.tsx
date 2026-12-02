@@ -16,7 +16,14 @@ import {
 } from '@mui/material';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import type { Application, AssetType, Certificate, Environment, LocationType, Team } from '../types';
-import { createCertificate, listLocationTypes, parseCertificateFile, searchApplications, updateCertificate } from '../api/endpoints';
+import {
+  createCertificate,
+  listLocationTypes,
+  parseCertificateFile,
+  searchApplications,
+  searchCertificates,
+  updateCertificate,
+} from '../api/endpoints';
 import { errorMessage } from '../api/client';
 import { statusLabel } from '../i18n';
 
@@ -34,6 +41,8 @@ export default function CertificateFormDialog({ open, onClose, onSaved, certific
   const [form, setForm] = useState<Record<string, any>>({});
   const [applications, setApplications] = useState<Application[]>([]);
   const [locationTypes, setLocationTypes] = useState<LocationType[]>([]);
+  const [issuerOptions, setIssuerOptions] = useState<Certificate[]>([]);
+  const [selectedIssuer, setSelectedIssuer] = useState<Certificate | null>(null);
   const [selectedApps, setSelectedApps] = useState<Application[]>([]);
   const [appLocations, setAppLocations] = useState<Record<number, number | ''>>({});
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +54,9 @@ export default function CertificateFormDialog({ open, onClose, onSaved, certific
     if (open) {
       searchApplications({ size: 200 }).then((page) => setApplications(page.content));
       listLocationTypes().then(setLocationTypes);
+      searchCertificates({ size: 500 }).then((page) =>
+        setIssuerOptions(page.content.filter((c) => c.id !== certificate?.id))
+      );
       setForm(
         certificate
           ? { ...certificate }
@@ -53,6 +65,11 @@ export default function CertificateFormDialog({ open, onClose, onSaved, certific
       setSelectedApps(certificate?.applications.map((a) => ({ id: a.id, name: a.name, code: a.code } as Application)) ?? []);
       setAppLocations(
         Object.fromEntries((certificate?.applications ?? []).map((a) => [a.id, a.locationTypeId ?? '']))
+      );
+      setSelectedIssuer(
+        certificate?.issuerCertificate
+          ? ({ id: certificate.issuerCertificate.id, name: certificate.issuerCertificate.name } as Certificate)
+          : null
       );
       setError(null);
       setParseError(null);
@@ -122,6 +139,7 @@ export default function CertificateFormDialog({ open, onClose, onSaved, certific
       notes: form.notes || null,
       status: form.status || 'ACTIVE',
       lastChangeReference: form.lastChangeReference || null,
+      issuerCertificateId: selectedIssuer?.id || null,
       // Only sent when a new file was uploaded in this session; omitted otherwise so the
       // backend keeps whatever certificate file is already stored.
       certificatePem: form.certificatePem || undefined,
@@ -222,6 +240,22 @@ export default function CertificateFormDialog({ open, onClose, onSaved, certific
           </Grid>
           <Grid item xs={12} sm={6}>
             <TextField label="Emisor (Issuer)" fullWidth value={form.issuer || ''} onChange={(e) => set('issuer', e.target.value)} />
+          </Grid>
+          <Grid item xs={12} sm={6}>
+            <Autocomplete
+              options={issuerOptions}
+              value={selectedIssuer}
+              getOptionLabel={(o) => o.name}
+              isOptionEqualToValue={(a, b) => a.id === b.id}
+              onChange={(_, value) => setSelectedIssuer(value)}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Certificado emisor (intermedia/raíz)"
+                  helperText="Solo si esa CA también está registrada en CSLM - permite avisar si vence antes que este certificado"
+                />
+              )}
+            />
           </Grid>
           <Grid item xs={12} sm={6}>
             <TextField label="Número de serie" fullWidth value={form.serialNumber || ''} onChange={(e) => set('serialNumber', e.target.value)} />

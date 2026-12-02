@@ -43,4 +43,7 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
     long countByExpirationDateBetween(LocalDate from, LocalDate to);
 
     long countByExpirationDateLessThan(LocalDate date);
+
+    // Certificates issued by this one (e.g. leaf certificates signed by an intermediate CA).
+    List<Certificate> findByIssuerCertificateId(Long issuerCertificateId);
 }

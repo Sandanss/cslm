@@ -44,6 +44,13 @@ public class Certificate {
     @Column(length = 500)
     private String issuer;
 
+    // Points to another Certificate in CSLM (typically its intermediate/root CA) so that an
+    // expiring intermediate can be tracked and flagged, instead of only living as free text in
+    // `issuer`. Plain id (not a @ManyToOne) so a soft-deleted issuer never breaks a lazy-proxy
+    // lookup; resolved manually where needed.
+    @Column(name = "issuer_certificate_id")
+    private Long issuerCertificateId;
+
     @Column(name = "serial_number")
     private String serialNumber;
 

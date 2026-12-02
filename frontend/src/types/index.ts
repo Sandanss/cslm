@@ -23,6 +23,16 @@ export interface ApplicationLink {
 
 export type SemaphoreStatus = 'GREEN' | 'YELLOW' | 'ORANGE' | 'RED' | 'EXPIRED';
 
+// Another certificate in the same chain of trust (issuer or issued), with its own semaphore so
+// an about-to-expire intermediate is visible even when the certificate being viewed is healthy.
+export interface CertificateChainSummary {
+  id: number;
+  name: string;
+  expirationDate: string | null;
+  daysRemaining: number;
+  semaphoreStatus: SemaphoreStatus;
+}
+
 export interface CertificateParseResult {
   commonName: string | null;
   subject: string | null;
@@ -61,6 +71,8 @@ export interface Certificate {
   lastChangeReference: string | null;
   certificateFilePresent: boolean;
   applications: ApplicationSummary[];
+  issuerCertificate: CertificateChainSummary | null;
+  issuedCertificates: CertificateChainSummary[];
   createdAt: string;
   updatedAt: string;
 }

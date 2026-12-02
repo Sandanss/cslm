@@ -11,8 +11,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -28,9 +30,51 @@ public class GraphService {
     public GraphResponse certificateDependencies(Long certificateId) {
         Certificate cert = certificateRepository.findById(certificateId)
                 .orElseThrow(() -> ResourceNotFoundException.of("Certificate", certificateId));
-        return assetDependencies(AssetCategory.CERTIFICATE, cert.getId(), "cert-" + cert.getId(), cert.getName(),
+        GraphResponse base = assetDependencies(AssetCategory.CERTIFICATE, cert.getId(), "cert-" + cert.getId(), cert.getName(),
                 cert.getEnvironment(), cert.getStatus(), semaphoreService.statusFor(cert.getExpirationDate()).name(),
                 semaphoreService.daysRemaining(cert.getExpirationDate()), cert.getExpirationDate() == null ? null : cert.getExpirationDate().toString());
+
+        List<GraphNode> nodes = new ArrayList<>(base.nodes());
+        List<GraphEdge> edges = new ArrayList<>(base.edges());
+        addCertificateChain(nodes, edges, cert);
+        return new GraphResponse(dedupeNodes(nodes), edges);
+    }
+
+    // Walks the issuer chain upward (this certificate -> its CA -> its CA's CA...) and adds the
+    // certificates issued directly by this one, if any, so an about-to-expire intermediate is
+    // visible on the graph even when the certificate being viewed is perfectly healthy.
+    private void addCertificateChain(List<GraphNode> nodes, List<GraphEdge> edges, Certificate cert) {
+        String childNodeId = "cert-" + cert.getId();
+        Long issuerId = cert.getIssuerCertificateId();
+        Set<Long> seen = new HashSet<>();
+        seen.add(cert.getId());
+        while (issuerId != null && seen.add(issuerId)) {
+            Certificate issuer = certificateRepository.findById(issuerId).orElse(null);
+            if (issuer == null) {
+                break;
+            }
+            String issuerNodeId = "cert-" + issuer.getId();
+            nodes.add(certificateNode(issuerNodeId, issuer));
+            edges.add(new GraphEdge(childNodeId + "-" + issuerNodeId, childNodeId, issuerNodeId, "issued by"));
+            childNodeId = issuerNodeId;
+            issuerId = issuer.getIssuerCertificateId();
+        }
+
+        String rootNodeId = "cert-" + cert.getId();
+        for (Certificate issued : certificateRepository.findByIssuerCertificateId(cert.getId())) {
+            String issuedNodeId = "cert-" + issued.getId();
+            nodes.add(certificateNode(issuedNodeId, issued));
+            edges.add(new GraphEdge(rootNodeId + "-" + issuedNodeId, rootNodeId, issuedNodeId, "issues"));
+        }
+    }
+
+    private GraphNode certificateNode(String nodeId, Certificate c) {
+        return new GraphNode(nodeId, c.getName(), "CERTIFICATE", Map.of(
+                "status", c.getStatus() == null ? "" : c.getStatus(),
+                "semaphore", semaphoreService.statusFor(c.getExpirationDate()).name(),
+                "daysRemaining", semaphoreService.daysRemaining(c.getExpirationDate()),
+                "expirationDate", c.getExpirationDate() == null ? "" : c.getExpirationDate().toString()
+        ));
     }
 
     public GraphResponse secretDependencies(Long secretId) {
