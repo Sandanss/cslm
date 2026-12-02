@@ -6,7 +6,6 @@ export const STATUS_LABELS: Record<string, string> = {
   ACTIVE: 'Activo',
   INACTIVE: 'Inactivo',
   REVOKED: 'Revocado',
-  RENEWED: 'Renovado',
   RETIRED: 'Retirado',
   ROTATED: 'Rotado',
   EXPIRED: 'Vencido',

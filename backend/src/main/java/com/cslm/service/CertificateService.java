@@ -17,11 +17,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class CertificateService {
+
+    // The lifecycle status is a manual, operator-set fact ("was this certificate revoked?"),
+    // independent of the expiration-date-driven semaphore. Kept deliberately small: anything
+    // beyond active/revoked (e.g. a renewal) is represented by issuing a new certificate record.
+    private static final Set<String> VALID_STATUSES = Set.of("ACTIVE", "REVOKED");
 
     private final CertificateRepository certificateRepository;
     private final AssetTypeRepository assetTypeRepository;
@@ -110,6 +116,9 @@ public class CertificateService {
             cert.setCertificatePem(request.certificatePem());
         }
         if (request.status() != null) {
+            if (!VALID_STATUSES.contains(request.status())) {
+                throw new BadRequestException("Invalid status '" + request.status() + "'. Valid values: " + VALID_STATUSES);
+            }
             cert.setStatus(request.status());
         } else if (cert.getStatus() == null) {
             cert.setStatus("ACTIVE");

@@ -137,7 +137,7 @@ CREATE TABLE certificates (
     environment_id      BIGINT NOT NULL,
     team_id             BIGINT,
     notes               VARCHAR(2000),
-    status              VARCHAR(20) NOT NULL DEFAULT 'ACTIVE', -- lifecycle: ACTIVE, REVOKED, RENEWED, RETIRED
+    status              VARCHAR(20) NOT NULL DEFAULT 'ACTIVE', -- operational status (independent of expiration): ACTIVE, REVOKED
     created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     -- Logical delete: a "deleted" certificate is kept for history/audit but hidden from the app.

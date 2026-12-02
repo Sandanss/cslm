@@ -47,7 +47,7 @@ export default function ApplicationDetailPage() {
       .map((e) => ({
         ...e,
         certificates: assetTypeFilter === 'SECRET' ? [] : e.certificates.filter((c) => !statusFilter || c.status === statusFilter),
-        // Secrets no longer carry a lifecycle status field; the "Estado" filter only applies to certificates.
+        // The "Estado operativo" filter (revocado/activo) only applies to certificates.
         secrets: assetTypeFilter === 'CERTIFICATE' ? [] : e.secrets,
       }));
   }, [assets, environmentFilter, assetTypeFilter, statusFilter]);
@@ -122,9 +122,9 @@ export default function ApplicationDetailPage() {
             </TextField>
           </Grid>
           <Grid item xs={12} sm={4}>
-            <TextField select label="Estado" fullWidth size="small" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <TextField select label="Estado operativo" fullWidth size="small" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <MenuItem value="">Todos</MenuItem>
-              {['ACTIVE', 'REVOKED', 'RENEWED', 'RETIRED', 'ROTATED'].map((s) => (
+              {['ACTIVE', 'REVOKED'].map((s) => (
                 <MenuItem key={s} value={s}>
                   {statusLabel(s)}
                 </MenuItem>

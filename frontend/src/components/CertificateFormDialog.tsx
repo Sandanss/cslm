@@ -235,12 +235,12 @@ export default function CertificateFormDialog({ open, onClose, onSaved, certific
           <Grid item xs={12} sm={4}>
             <TextField
               select
-              label="Estado"
+              label="Estado operativo"
               fullWidth
               value={form.status || 'ACTIVE'}
               onChange={(e) => set('status', e.target.value)}
             >
-              {['ACTIVE', 'REVOKED', 'RENEWED', 'RETIRED'].map((s) => (
+              {['ACTIVE', 'REVOKED'].map((s) => (
                 <MenuItem key={s} value={s}>
                   {statusLabel(s)}
                 </MenuItem>

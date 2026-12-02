@@ -156,7 +156,7 @@ export default function CertificatesPage() {
           <Grid item xs={6} sm={2}>
             <TextField
               select
-              label="Estado"
+              label="Estado operativo"
               fullWidth
               size="small"
               value={status}
@@ -166,7 +166,7 @@ export default function CertificatesPage() {
               }}
             >
               <MenuItem value="">Todos</MenuItem>
-              {['ACTIVE', 'REVOKED', 'RENEWED', 'RETIRED'].map((s) => (
+              {['ACTIVE', 'REVOKED'].map((s) => (
                 <MenuItem key={s} value={s}>
                   {statusLabel(s)}
                 </MenuItem>
