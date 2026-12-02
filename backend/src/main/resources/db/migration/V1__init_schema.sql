@@ -140,6 +140,9 @@ CREATE TABLE certificates (
     status              VARCHAR(20) NOT NULL DEFAULT 'ACTIVE', -- lifecycle: ACTIVE, REVOKED, RENEWED, RETIRED
     created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    -- Logical delete: a "deleted" certificate is kept for history/audit but hidden from the app.
+    deleted             BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at          DATETIME NULL,
     CONSTRAINT fk_certificates_type FOREIGN KEY (certificate_type_id) REFERENCES asset_types(id),
     CONSTRAINT fk_certificates_environment FOREIGN KEY (environment_id) REFERENCES environments(id),
     CONSTRAINT fk_certificates_team FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE SET NULL
@@ -151,6 +154,7 @@ CREATE INDEX idx_certificates_serial ON certificates(serial_number);
 CREATE INDEX idx_certificates_cn ON certificates(common_name);
 CREATE INDEX idx_certificates_expiration ON certificates(expiration_date);
 CREATE INDEX idx_certificates_environment ON certificates(environment_id);
+CREATE INDEX idx_certificates_deleted ON certificates(deleted);
 
 -- ---------------------------------------------------------------------
 -- Secrets (metadata only - real value lives in an external vault)
@@ -169,6 +173,9 @@ CREATE TABLE secrets (
     notes             VARCHAR(2000),
     created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    -- Logical delete: a "deleted" secret is kept for history/audit but hidden from the app.
+    deleted           BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at        DATETIME NULL,
     CONSTRAINT fk_secrets_type FOREIGN KEY (secret_type_id) REFERENCES asset_types(id),
     CONSTRAINT fk_secrets_environment FOREIGN KEY (environment_id) REFERENCES environments(id),
     CONSTRAINT fk_secrets_team FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE SET NULL
@@ -177,6 +184,7 @@ CREATE TABLE secrets (
 CREATE INDEX idx_secrets_name ON secrets(name);
 CREATE INDEX idx_secrets_expiration ON secrets(expiration_date);
 CREATE INDEX idx_secrets_environment ON secrets(environment_id);
+CREATE INDEX idx_secrets_deleted ON secrets(deleted);
 
 -- ---------------------------------------------------------------------
 -- Application <-> Asset (Certificate|Secret) : many-to-many.

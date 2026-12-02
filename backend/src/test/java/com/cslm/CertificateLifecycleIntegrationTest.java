@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.*;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
@@ -37,6 +38,8 @@ class CertificateLifecycleIntegrationTest {
     private RoleRepository roleRepository;
     @Autowired
     private PasswordEncoder passwordEncoder;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private String token;
 
@@ -175,6 +178,34 @@ class CertificateLifecycleIntegrationTest {
 
         assertThat(updateResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat((List) updateResponse.getBody().get("applications")).hasSize(1);
+    }
+
+    @Test
+    void deletingCertificateIsLogicalNotPhysical() {
+        Map<String, Object> envPayload = Map.of("name", "Delete Env", "code", "DEL-ENV-" + System.nanoTime());
+        Long environmentId = ((Number) postJson("/api/environments", envPayload).getBody().get("id")).longValue();
+
+        String certName = "delete-test-cert-" + System.nanoTime();
+        Map<String, Object> certPayload = Map.of(
+                "name", certName,
+                "expirationDate", LocalDate.now().plusDays(30).toString(),
+                "environmentId", environmentId);
+        Long certificateId = ((Number) postJson("/api/certificates", certPayload).getBody().get("id")).longValue();
+
+        HttpHeaders headers = authHeaders();
+        ResponseEntity<Void> deleteResponse = restTemplate.exchange(
+                url("/api/certificates/" + certificateId), HttpMethod.DELETE, new HttpEntity<>(headers), Void.class);
+        assertThat(deleteResponse.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        // The API treats it as gone...
+        assertThat(getJson("/api/certificates/" + certificateId).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        ResponseEntity<Map> searchResponse = getJson("/api/certificates?search=" + certName);
+        assertThat((List) searchResponse.getBody().get("content")).isEmpty();
+
+        // ...but the row is still physically in the table, just flagged as deleted.
+        Boolean deletedFlag = jdbcTemplate.queryForObject(
+                "SELECT deleted FROM certificates WHERE id = ?", Boolean.class, certificateId);
+        assertThat(deletedFlag).isTrue();
     }
 
     private ResponseEntity<Map> postJson(String path, Object payload) {
