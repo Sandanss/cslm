@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
   Box,
+  Button,
   Card,
   CardContent,
   Grid,
@@ -16,11 +17,13 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { getDashboardSummary, getExpiringAssets } from '../api/endpoints';
+import FileDownloadIcon from '@mui/icons-material/FileDownload';
+import { exportExpiringAssetsCsv, getDashboardSummary, getExpiringAssets } from '../api/endpoints';
 import type { DashboardSummary, ExpiringAsset, SemaphoreStatus } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import { SEMAPHORE_COLORS, SEMAPHORE_ICONS, SEMAPHORE_LABELS } from '../components/semaphore';
 import { assetTypeLabel } from '../i18n';
+import { useAuth } from '../contexts/AuthContext';
 
 function SummaryCard({ label, value, color }: { label: string; value: number | string; color?: string }) {
   return (
@@ -38,6 +41,8 @@ function SummaryCard({ label, value, color }: { label: string; value: number | s
 }
 
 export default function DashboardPage() {
+  const { hasRole } = useAuth();
+  const canExport = hasRole('ADMIN');
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [expiring, setExpiring] = useState<ExpiringAsset[]>([]);
   const [filter, setFilter] = useState('');
@@ -112,12 +117,24 @@ export default function DashboardPage() {
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
           <Typography variant="h6">Próximos vencimientos</Typography>
-          <TextField
-            size="small"
-            placeholder="Filtrar..."
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          />
+          <Box sx={{ display: 'flex', gap: 1 }}>
+            <TextField
+              size="small"
+              placeholder="Filtrar..."
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+            {canExport && (
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<FileDownloadIcon />}
+                onClick={() => exportExpiringAssetsCsv()}
+              >
+                Exportar CSV
+              </Button>
+            )}
+          </Box>
         </Box>
         <TableContainer>
           <Table size="small">

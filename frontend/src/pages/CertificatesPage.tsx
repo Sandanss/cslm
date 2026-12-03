@@ -24,7 +24,15 @@ import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
-import { deleteCertificate, listAssetTypes, listEnvironments, listTeams, searchCertificates } from '../api/endpoints';
+import FileDownloadIcon from '@mui/icons-material/FileDownload';
+import {
+  deleteCertificate,
+  exportCertificatesCsv,
+  listAssetTypes,
+  listEnvironments,
+  listTeams,
+  searchCertificates,
+} from '../api/endpoints';
 import type { AssetType, Certificate, Environment, Team } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import CertificateFormDialog from '../components/CertificateFormDialog';
@@ -82,24 +90,40 @@ export default function CertificatesPage() {
     load();
   }
 
+  function handleExport() {
+    exportCertificatesCsv({
+      search: search || undefined,
+      environmentId: environmentId ? Number(environmentId) : undefined,
+      production: envKind === '' ? undefined : envKind === 'PRODUCTIVE',
+      status: status || undefined,
+    });
+  }
+
   return (
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
         <Typography variant="h4" fontWeight={700}>
           Certificados
         </Typography>
-        {canWrite && (
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => {
-              setEditing(null);
-              setDialogOpen(true);
-            }}
-          >
-            Nuevo certificado
-          </Button>
-        )}
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          {canDelete && (
+            <Button variant="outlined" startIcon={<FileDownloadIcon />} onClick={handleExport}>
+              Exportar CSV
+            </Button>
+          )}
+          {canWrite && (
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={() => {
+                setEditing(null);
+                setDialogOpen(true);
+              }}
+            >
+              Nuevo certificado
+            </Button>
+          )}
+        </Box>
       </Box>
 
       <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>

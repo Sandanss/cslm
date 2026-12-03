@@ -2,11 +2,17 @@ package com.cslm.controller;
 
 import com.cslm.dto.DashboardDtos.DashboardSummaryResponse;
 import com.cslm.dto.DashboardDtos.ExpiringAssetResponse;
+import com.cslm.export.CsvExporter;
 import com.cslm.service.DashboardService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.stream.Collectors;
+
+import static com.cslm.export.CsvExporter.cell;
 
 @RestController
 @RequestMapping("/api/dashboard")
@@ -23,5 +29,21 @@ public class DashboardController {
     @GetMapping("/expiring")
     public List<ExpiringAssetResponse> expiring(@RequestParam(required = false) Integer withinDays) {
         return dashboardService.expiring(withinDays);
+    }
+
+    @GetMapping(value = "/expiring/export", produces = "text/csv")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<byte[]> exportExpiring(@RequestParam(required = false) Integer withinDays) {
+        List<ExpiringAssetResponse> expiring = dashboardService.expiring(withinDays);
+
+        List<String> headers = List.of("Activo", "Tipo", "Aplicación(es)", "Ambiente", "Equipo responsable",
+                "Vencimiento", "Días restantes", "Semáforo");
+
+        List<List<String>> rows = expiring.stream().map(e -> List.of(
+                cell(e.name()), cell(e.assetType()), cell(e.applicationNames()), cell(e.environmentName()),
+                cell(e.teamName()), cell(e.expirationDate()), cell(e.daysRemaining()), cell(e.semaphoreStatus())
+        )).collect(Collectors.toList());
+
+        return CsvExporter.asAttachment(CsvExporter.toCsv(headers, rows), "proximos_vencimientos");
     }
 }

@@ -24,7 +24,15 @@ import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
-import { deleteSecret, listAssetTypes, listEnvironments, listTeams, searchSecrets } from '../api/endpoints';
+import FileDownloadIcon from '@mui/icons-material/FileDownload';
+import {
+  deleteSecret,
+  exportSecretsCsv,
+  listAssetTypes,
+  listEnvironments,
+  listTeams,
+  searchSecrets,
+} from '../api/endpoints';
 import type { AssetType, Environment, Secret, Team } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import SecretFormDialog from '../components/SecretFormDialog';
@@ -80,24 +88,39 @@ export default function SecretsPage() {
     load();
   }
 
+  function handleExport() {
+    exportSecretsCsv({
+      search: search || undefined,
+      environmentId: environmentId ? Number(environmentId) : undefined,
+      production: envKind === '' ? undefined : envKind === 'PRODUCTIVE',
+    });
+  }
+
   return (
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
         <Typography variant="h4" fontWeight={700}>
           Secretos
         </Typography>
-        {canWrite && (
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => {
-              setEditing(null);
-              setDialogOpen(true);
-            }}
-          >
-            Nuevo secreto
-          </Button>
-        )}
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          {canDelete && (
+            <Button variant="outlined" startIcon={<FileDownloadIcon />} onClick={handleExport}>
+              Exportar CSV
+            </Button>
+          )}
+          {canWrite && (
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={() => {
+                setEditing(null);
+                setDialogOpen(true);
+              }}
+            >
+              Nuevo secreto
+            </Button>
+          )}
+        </Box>
       </Box>
 
       <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>

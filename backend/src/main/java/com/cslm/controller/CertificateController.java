@@ -4,7 +4,9 @@ import com.cslm.dto.CertificateDtos.CertificateFileResponse;
 import com.cslm.dto.CertificateDtos.CertificateParseResponse;
 import com.cslm.dto.CertificateDtos.CertificateRequest;
 import com.cslm.dto.CertificateDtos.CertificateResponse;
+import com.cslm.dto.CommonDtos.ApplicationSummary;
 import com.cslm.dto.GraphDtos.GraphResponse;
+import com.cslm.export.CsvExporter;
 import com.cslm.service.CertificateParsingService;
 import com.cslm.service.CertificateService;
 import com.cslm.service.GraphService;
@@ -22,6 +24,10 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import static com.cslm.export.CsvExporter.cell;
 
 @RestController
 @RequestMapping("/api/certificates")
@@ -42,6 +48,35 @@ public class CertificateController {
             @RequestParam(required = false) String search,
             Pageable pageable) {
         return certificateService.search(environmentId, production, status, typeId, applicationId, search, pageable);
+    }
+
+    @GetMapping(value = "/export", produces = "text/csv")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<byte[]> export(
+            @RequestParam(required = false) Long environmentId,
+            @RequestParam(required = false) Boolean production,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Long typeId,
+            @RequestParam(required = false) Long applicationId,
+            @RequestParam(required = false) String search) {
+        List<CertificateResponse> certificates = certificateService
+                .search(environmentId, production, status, typeId, applicationId, search, Pageable.unpaged())
+                .getContent();
+
+        List<String> headers = List.of("ID", "Nombre", "Alias", "Tipo", "Common Name", "Subject", "Issuer",
+                "Serial Number", "Algoritmo", "Tamaño de clave", "Fecha de emisión", "Fecha de vencimiento",
+                "Días restantes", "Semáforo", "Estado", "Ambiente", "Equipo responsable", "Aplicaciones",
+                "Referencia de cambio", "Notas", "Creado", "Actualizado");
+
+        List<List<String>> rows = certificates.stream().map(c -> List.of(
+                cell(c.id()), cell(c.name()), cell(c.alias()), cell(c.certificateTypeName()), cell(c.commonName()),
+                cell(c.subject()), cell(c.issuer()), cell(c.serialNumber()), cell(c.algorithm()), cell(c.keySize()),
+                cell(c.issueDate()), cell(c.expirationDate()), cell(c.daysRemaining()), cell(c.semaphoreStatus()),
+                cell(c.status()), cell(c.environmentName()), cell(c.teamName()), applicationNames(c.applications()),
+                cell(c.lastChangeReference()), cell(c.notes()), cell(c.createdAt()), cell(c.updatedAt())
+        )).collect(Collectors.toList());
+
+        return CsvExporter.asAttachment(CsvExporter.toCsv(headers, rows), "certificates");
     }
 
     @GetMapping("/{id}")
@@ -89,5 +124,9 @@ public class CertificateController {
     @PreAuthorize("hasRole('ADMIN')")
     public void delete(@PathVariable Long id) {
         certificateService.delete(id);
+    }
+
+    private String applicationNames(List<ApplicationSummary> applications) {
+        return applications.stream().map(ApplicationSummary::name).collect(Collectors.joining("; "));
     }
 }

@@ -35,6 +35,13 @@ export const login = (username: string, password: string) =>
 export const getDashboardSummary = () => apiClient.get<DashboardSummary>('/dashboard/summary').then((r) => r.data);
 export const getExpiringAssets = (withinDays?: number) =>
   apiClient.get<ExpiringAsset[]>('/dashboard/expiring', { params: { withinDays } }).then((r) => r.data);
+export async function exportExpiringAssetsCsv(withinDays?: number) {
+  const response = await apiClient.get<Blob>('/dashboard/expiring/export', {
+    params: { withinDays },
+    responseType: 'blob',
+  });
+  downloadBlobResponse(response, 'proximos_vencimientos.csv');
+}
 
 // ---- Certificates ----
 export interface AssetSearchParams {
@@ -67,11 +74,10 @@ export const parseCertificateFile = (file: File) => {
     })
     .then((r) => r.data);
 };
-export async function downloadCertificateFile(id: number) {
-  const response = await apiClient.get<Blob>(`/certificates/${id}/file`, { responseType: 'blob' });
+function downloadBlobResponse(response: { data: Blob; headers: Record<string, unknown> }, fallbackFileName: string) {
   const disposition = response.headers['content-disposition'] as string | undefined;
   const match = disposition?.match(/filename="?([^"]+)"?/);
-  const fileName = match?.[1] || `certificate-${id}.crt`;
+  const fileName = match?.[1] || fallbackFileName;
   const url = window.URL.createObjectURL(response.data);
   const link = document.createElement('a');
   link.href = url;
@@ -80,6 +86,16 @@ export async function downloadCertificateFile(id: number) {
   link.click();
   link.remove();
   window.URL.revokeObjectURL(url);
+}
+
+export async function downloadCertificateFile(id: number) {
+  const response = await apiClient.get<Blob>(`/certificates/${id}/file`, { responseType: 'blob' });
+  downloadBlobResponse(response, `certificate-${id}.crt`);
+}
+
+export async function exportCertificatesCsv(params: Omit<AssetSearchParams, 'page' | 'size' | 'sort'>) {
+  const response = await apiClient.get<Blob>('/certificates/export', { params, responseType: 'blob' });
+  downloadBlobResponse(response, 'certificates.csv');
 }
 
 // ---- Secrets ----
@@ -91,6 +107,10 @@ export const createSecret = (payload: Record<string, unknown>) =>
 export const updateSecret = (id: number, payload: Record<string, unknown>) =>
   apiClient.put<Secret>(`/secrets/${id}`, payload).then((r) => r.data);
 export const deleteSecret = (id: number) => apiClient.delete(`/secrets/${id}`);
+export async function exportSecretsCsv(params: Omit<AssetSearchParams, 'page' | 'size' | 'sort'>) {
+  const response = await apiClient.get<Blob>('/secrets/export', { params, responseType: 'blob' });
+  downloadBlobResponse(response, 'secrets.csv');
+}
 export const getSecretDependencies = (id: number) =>
   apiClient.get<GraphResponse>(`/secrets/${id}/dependencies`).then((r) => r.data);
 
