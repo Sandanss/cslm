@@ -1,0 +1,29 @@
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <!-- Local/dev/test: human-readable console, still carrying the request/user
+         correlation set by RequestIdFilter and JwtAuthFilter. -->
+    <springProfile name="!docker">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [req=%X{requestId:-none} user=%X{user:-anonymous}] %logger{36} - %msg%n%wEx</pattern>
+            </encoder>
+        </appender>
+    </springProfile>
+
+    <!-- Containers (docker-compose/k8s): one JSON object per line, ready for a log
+         shipper (Loki/ELK/CloudWatch) without needing a grok/regex parser. -->
+    <springProfile name="docker">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+                <customFields>{"service":"cslm-backend"}</customFields>
+                <includeMdcKeyName>requestId</includeMdcKeyName>
+                <includeMdcKeyName>user</includeMdcKeyName>
+            </encoder>
+        </appender>
+    </springProfile>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

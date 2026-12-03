@@ -53,8 +53,17 @@ services:
       JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-480}
       NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
       NOTIFICATIONS_CRON: ${NOTIFICATIONS_CRON:-0 0 7 * * *}
+      # Switches logback-spring.xml to one-JSON-object-per-line console output
+      # (see backend/src/main/resources/logback-spring.xml), ready for a log shipper.
+      SPRING_PROFILES_ACTIVE: docker
     ports:
       - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   frontend:
     build:
@@ -62,7 +71,8 @@ services:
     container_name: cslm-frontend
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
       - "8081:80"
 

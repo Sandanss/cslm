@@ -19,9 +19,11 @@ cambios.
 ```
 
 **Backend** — Java 21 / Spring Boot 3.3, organizado por capas (`domain`, `repository`, `service`,
-`controller`, `dto`, `security`, `audit`, `scheduler`). Los controladores nunca exponen entidades
-JPA directamente: todo pasa por DTOs. Flyway gobierna el esquema (`V1__init_schema.sql`,
-`V2__seed_data.sql`, más `V3`/`V4` para campos agregados después).
+`controller`, `dto`, `security`, `audit`, `scheduler`, `health`, `logging`). Los controladores
+nunca exponen entidades JPA directamente: todo pasa por DTOs. Flyway gobierna el esquema
+(`V1__init_schema.sql`, `V2__seed_data.sql`, más `V3`/`V4` para campos agregados después).
+Observabilidad vía Actuator + Micrometer/Prometheus y logs correlacionados por request — ver
+[Observabilidad y operación](#observabilidad-y-operación) más abajo.
 
 **Modelo de datos — puntos clave**
 - `Application` ⟷ `Certificate`/`Secret` es muchos-a-muchos vía `application_assets` (un activo
@@ -139,15 +141,61 @@ cd backend
 ./gradlew test
 ```
 
-Incluye un test unitario de los umbrales del semáforo (`SemaphoreServiceTest`) y un test de
-integración `@SpringBootTest` que recorre el flujo de aceptación completo contra una base H2 en
-memoria.
+Cubre, entre otros: umbrales del semáforo, notificaciones (envío por equipo, fallos de SMTP,
+métricas), el job de vencimientos (resiliencia ante un activo roto, tracking de la última corrida),
+el grafo de dependencias (incluida la cadena de emisores de certificados), altas/bajas de
+vínculos aplicación↔activo, auditoría, login/JWT, y la seguridad de `/actuator`. Además de tests
+unitarios con Mockito, hay dos `@SpringBootTest` de integración (flujo de aceptación completo y
+endpoints de `/actuator`) que corren contra una base H2 en memoria.
+
+```bash
+cd frontend
+npm test
+```
+
+Cubre el semáforo (mapas y componente), el cliente HTTP (interceptores de auth/401), el contexto
+de autenticación y la pantalla de login, con Vitest + Testing Library.
 
 ## Variables de entorno
 
 Ver `.env.example` para la lista completa (credenciales de base de datos, SMTP, secreto/expiración
 del JWT, orígenes permitidos por CORS, cron de notificaciones). Nada sensible está escrito en el
 código ni en las imágenes.
+
+## Observabilidad y operación
+
+**Endpoints `/actuator`** (Spring Boot Actuator + Micrometer):
+
+| Endpoint | Acceso | Qué expone |
+|---|---|---|
+| `GET /actuator/health` | Público | Solo `{"status":"UP"}` — para probes de balanceador/orquestador, sin filtrar nada |
+| `GET /actuator/health` (con JWT ADMIN) | ADMIN | Detalle por componente: BD, disco, liveness/readiness y `notificationJob` (ver abajo) |
+| `GET /actuator/metrics`, `/actuator/metrics/{nombre}` | ADMIN | Métricas individuales (JVM, HTTP, Hikari, etc.) |
+| `GET /actuator/prometheus` | ADMIN | Todas las métricas en formato Prometheus, para que un Prometheus externo las scrapee |
+| `GET /actuator/scheduledtasks`, `/actuator/info` | ADMIN | Tareas programadas registradas / metadata de la app |
+
+Los umbrales de qué rol puede ver qué están en `SecurityConfig` (`/actuator/health` es `permitAll`,
+el resto `hasRole('ADMIN')`) y en `management.endpoint.health.show-details=when-authorized` +
+`roles: ADMIN` (`application.yml`) — un scrape de Prometheus necesita entonces un JWT de una cuenta
+ADMIN (p. ej. un service account) en el header `Authorization`.
+
+**Salud del job de notificaciones** — `ExpirationNotificationJob` ya no puede fallar en silencio:
+un activo roto no aborta el resto del batch (se cuenta y se sigue), cada corrida registra su
+resultado (`SUCCESS` / `PARTIAL_FAILURE` / `FAILED`) y ese estado se expone como el componente
+`notificationJob` de `/actuator/health` — `DOWN` si la última corrida falló o si no corre hace más
+de `cslm.notifications.health.stale-after-hours` (48h por defecto, el doble del período del cron).
+También quedan métricas: `cslm.notifications.sent` (por `assetType`/`status`) y
+`cslm.notifications.job.duration`/`cslm.notifications.job.runs` (por `outcome`).
+
+**Logs correlacionados** — cada request lleva un `X-Request-Id` (reutiliza el del caller si ya
+viene, o genera uno) y, si está autenticado, el username — ambos quedan en el MDC y aparecen en
+cada línea de log de ese request (`RequestIdFilter`, `JwtAuthFilter`). En local/test se ven en
+texto plano; dentro de Docker (`SPRING_PROFILES_ACTIVE=docker`, ya seteado en `docker-compose.yml`)
+salen como un objeto JSON por línea, listo para un log shipper (Loki/ELK/CloudWatch) sin necesidad
+de un parser por regex — ver `logback-spring.xml`.
+
+**docker-compose** — el servicio `backend` tiene un `healthcheck` contra `/actuator/health`, y
+`frontend` espera a que el backend esté `healthy` (no solo iniciado) antes de arrancar.
 
 ## Plantillas de carga masiva
 
@@ -167,11 +215,11 @@ CSLM/
 │   └── import-template/CSLM_Plantilla_Carga_Certificados.xlsx
 ├── backend/
 │   ├── src/main/java/com/cslm/{config,security,domain,repository,dto,service,controller,
-│   │                            exception,scheduler,audit}
-│   ├── src/main/resources/{application.yml, db/migration/V1..V4}
+│   │                            exception,scheduler,audit,health,logging}
+│   ├── src/main/resources/{application.yml, logback-spring.xml, db/migration/V1..V4}
 │   └── src/test/java/com/cslm/...
 └── frontend/
-    └── src/{api,components,contexts,layout,pages,types}
+    └── src/{api,components,contexts,layout,pages,types,test}
 ```
 
 ## Simplificaciones conocidas (alcance MVP)

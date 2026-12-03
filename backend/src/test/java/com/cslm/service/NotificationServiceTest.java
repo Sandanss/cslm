@@ -8,6 +8,7 @@ import com.cslm.domain.Team;
 import com.cslm.domain.User;
 import com.cslm.repository.NotificationHistoryRepository;
 import com.cslm.repository.UserRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -35,9 +36,10 @@ class NotificationServiceTest {
     private final NotificationHistoryRepository notificationHistoryRepository = mock(NotificationHistoryRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final SemaphoreService semaphoreService = mock(SemaphoreService.class);
+    private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
     private final NotificationService notificationService =
-            new NotificationService(mailSender, notificationHistoryRepository, userRepository, semaphoreService);
+            new NotificationService(mailSender, notificationHistoryRepository, userRepository, semaphoreService, meterRegistry);
 
     @BeforeEach
     void setUp() {
@@ -70,6 +72,9 @@ class NotificationServiceTest {
         verify(mailSender, times(2)).send(captor.capture());
         assertThat(captor.getAllValues()).allMatch(m -> m.getSubject().contains("api-prod"));
         assertThat(captor.getAllValues()).allMatch(m -> "cslm@example.com".equals(m.getFrom()));
+
+        assertThat(meterRegistry.counter("cslm.notifications.sent", "assetType", "CERTIFICATE", "status", "SENT")
+                .count()).isEqualTo(2.0);
     }
 
     @Test
@@ -90,6 +95,9 @@ class NotificationServiceTest {
         assertThat(histories).hasSize(1);
         assertThat(histories.get(0).getStatus()).isEqualTo("FAILED");
         assertThat(histories.get(0).getErrorMessage()).contains("SMTP down");
+
+        assertThat(meterRegistry.counter("cslm.notifications.sent", "assetType", "CERTIFICATE", "status", "FAILED")
+                .count()).isEqualTo(1.0);
     }
 
     @Test

@@ -72,7 +72,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers("/actuator/health").permitAll()
+                        // Health is public (no details - see management.endpoint.health.show-details)
+                        // so load balancers/orchestrators can probe it without credentials.
+                        // Everything else under /actuator (metrics, prometheus, info, scheduledtasks,
+                        // full health details) is operational data and requires an ADMIN token.
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

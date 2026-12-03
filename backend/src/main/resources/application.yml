@@ -65,7 +65,32 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics,prometheus,scheduledtasks
+  endpoint:
+    health:
+      show-details: when-authorized
+      show-components: when-authorized
+      roles: ADMIN
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+    mail:
+      # Raw SMTP-reachability health check. We track notification outcomes ourselves
+      # (see NotificationJobHealthIndicator, component "notificationJob") which reflects
+      # whether the job is actually sending mail, not just whether the SMTP port answers.
+      enabled: false
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+info:
+  app:
+    name: CSLM
+    description: Certificate & Secret Lifecycle Manager
 
 logging:
   level:

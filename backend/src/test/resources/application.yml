@@ -26,3 +26,17 @@ cslm:
     allowed-origins: http://localhost:5173
   notifications:
     enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,scheduledtasks
+  endpoint:
+    health:
+      show-details: when-authorized
+      show-components: when-authorized
+      roles: ADMIN
+  health:
+    mail:
+      enabled: false

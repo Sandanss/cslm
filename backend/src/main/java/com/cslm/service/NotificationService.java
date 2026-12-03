@@ -3,6 +3,7 @@ package com.cslm.service;
 import com.cslm.domain.*;
 import com.cslm.repository.NotificationHistoryRepository;
 import com.cslm.repository.UserRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +30,7 @@ public class NotificationService {
     private final NotificationHistoryRepository notificationHistoryRepository;
     private final UserRepository userRepository;
     private final SemaphoreService semaphoreService;
+    private final MeterRegistry meterRegistry;
 
     @Value("${cslm.mail.from}")
     private String fromAddress;
@@ -82,7 +84,10 @@ public class NotificationService {
                 historyBuilder.status("FAILED").errorMessage(e.getMessage());
             }
 
-            histories.add(notificationHistoryRepository.save(historyBuilder.build()));
+            NotificationHistory saved = notificationHistoryRepository.save(historyBuilder.build());
+            meterRegistry.counter("cslm.notifications.sent", "assetType", assetType.name(), "status", saved.getStatus())
+                    .increment();
+            histories.add(saved);
         }
         return histories;
     }
