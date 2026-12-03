@@ -1,5 +1,7 @@
 package com.cslm.controller;
 
+import com.cslm.dto.AssetRenewalDtos.AssetRenewalResponse;
+import com.cslm.dto.AssetRenewalDtos.RenewalRequest;
 import com.cslm.dto.CertificateDtos.CertificateFileResponse;
 import com.cslm.dto.CertificateDtos.CertificateParseResponse;
 import com.cslm.dto.CertificateDtos.CertificateRequest;
@@ -7,6 +9,7 @@ import com.cslm.dto.CertificateDtos.CertificateResponse;
 import com.cslm.dto.CommonDtos.ApplicationSummary;
 import com.cslm.dto.GraphDtos.GraphResponse;
 import com.cslm.export.CsvExporter;
+import com.cslm.service.AssetRenewalService;
 import com.cslm.service.CertificateParsingService;
 import com.cslm.service.CertificateService;
 import com.cslm.service.GraphService;
@@ -37,6 +40,7 @@ public class CertificateController {
     private final CertificateService certificateService;
     private final GraphService graphService;
     private final CertificateParsingService certificateParsingService;
+    private final AssetRenewalService assetRenewalService;
 
     @GetMapping
     public Page<CertificateResponse> search(
@@ -87,6 +91,18 @@ public class CertificateController {
     @GetMapping("/{id}/dependencies")
     public GraphResponse dependencies(@PathVariable Long id) {
         return graphService.certificateDependencies(id);
+    }
+
+    @GetMapping("/{id}/renewals")
+    public List<AssetRenewalResponse> renewals(@PathVariable Long id) {
+        return assetRenewalService.findForCertificate(id);
+    }
+
+    @PostMapping("/{id}/renewals")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
+    public AssetRenewalResponse requestRenewal(@PathVariable Long id, @RequestBody RenewalRequest request) {
+        return assetRenewalService.requestRenewal(id, request.notes());
     }
 
     @GetMapping("/{id}/file")

@@ -9,6 +9,14 @@ export const STATUS_LABELS: Record<string, string> = {
   RETIRED: 'Retirado',
   ROTATED: 'Rotado',
   EXPIRED: 'Vencido',
+  REPLACED: 'Reemplazado',
+};
+
+export const RENEWAL_STATUS_LABELS: Record<string, string> = {
+  REQUESTED: 'Solicitada',
+  IN_PROGRESS: 'En progreso',
+  COMPLETED: 'Completada',
+  CANCELLED: 'Cancelada',
 };
 
 export const CRITICALITY_LABELS: Record<string, string> = {
@@ -30,6 +38,7 @@ export const ASSET_TYPE_LABELS: Record<string, string> = {
 };
 
 export const statusLabel = (v?: string | null) => (v ? STATUS_LABELS[v] ?? v : '-');
+export const renewalStatusLabel = (v?: string | null) => (v ? RENEWAL_STATUS_LABELS[v] ?? v : '-');
 export const criticalityLabel = (v?: string | null) => (v ? CRITICALITY_LABELS[v] ?? v : '-');
 export const assetCategoryLabel = (v?: string | null) => (v ? ASSET_CATEGORY_LABELS[v] ?? v : '-');
 export const assetTypeLabel = (v?: string | null) => (v ? ASSET_TYPE_LABELS[v] ?? v : '-');

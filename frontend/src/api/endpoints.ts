@@ -1,6 +1,7 @@
 import { apiClient } from './client';
 import type {
   ApplicationAssetsResponse,
+  AssetRenewal,
   AuditLogEntry,
   Application,
   AssetType,
@@ -14,6 +15,7 @@ import type {
   NotificationHistoryItem,
   NotificationRule,
   Page,
+  RenewalStatus,
   Secret,
   SystemSetting,
   Team,
@@ -97,6 +99,16 @@ export async function exportCertificatesCsv(params: Omit<AssetSearchParams, 'pag
   const response = await apiClient.get<Blob>('/certificates/export', { params, responseType: 'blob' });
   downloadBlobResponse(response, 'certificates.csv');
 }
+
+// ---- Certificate renewals ----
+export const listCertificateRenewals = (certificateId: number) =>
+  apiClient.get<AssetRenewal[]>(`/certificates/${certificateId}/renewals`).then((r) => r.data);
+export const requestCertificateRenewal = (certificateId: number, notes?: string) =>
+  apiClient.post<AssetRenewal>(`/certificates/${certificateId}/renewals`, { notes }).then((r) => r.data);
+export const updateRenewalStatus = (renewalId: number, status: RenewalStatus, notes?: string) =>
+  apiClient.put<AssetRenewal>(`/renewals/${renewalId}/status`, { status, notes }).then((r) => r.data);
+export const completeRenewal = (renewalId: number, newCertificateId: number) =>
+  apiClient.put<AssetRenewal>(`/renewals/${renewalId}/complete`, { newCertificateId }).then((r) => r.data);
 
 // ---- Secrets ----
 export const searchSecrets = (params: AssetSearchParams) =>

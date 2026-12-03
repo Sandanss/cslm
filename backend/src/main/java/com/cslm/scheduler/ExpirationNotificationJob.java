@@ -96,6 +96,9 @@ public class ExpirationNotificationJob {
             int assetErrors = 0;
             if (!rules.isEmpty()) {
                 for (Certificate cert : certificateRepository.findAll()) {
+                    if ("REPLACED".equals(cert.getStatus())) {
+                        continue; // already renewed - see AssetRenewalService.complete()
+                    }
                     try {
                         sent += processAsset(rules, "CERTIFICATE", AssetCategory.CERTIFICATE, cert.getId(), cert.getName(),
                                 cert.getExpirationDate(), cert.getEnvironment().getName(), cert.getTeam());

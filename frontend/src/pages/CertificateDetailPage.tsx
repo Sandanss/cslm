@@ -16,6 +16,7 @@ import {
 import type { AssetType, Certificate, Environment, Team } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import CertificateFormDialog from '../components/CertificateFormDialog';
+import RenewalSection from '../components/RenewalSection';
 import { useAuth } from '../contexts/AuthContext';
 import { statusLabel } from '../i18n';
 
@@ -151,6 +152,8 @@ export default function CertificateDetailPage() {
           </Grid>
         </Grid>
       </Paper>
+
+      <RenewalSection certificateId={cert.id} canWrite={canWrite} onChanged={load} />
 
       {(cert.issuerCertificate || cert.issuedCertificates.length > 0) && (
         <Paper variant="outlined" sx={{ p: 3, mb: 3 }}>

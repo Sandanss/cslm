@@ -44,6 +44,15 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
 
     long countByExpirationDateLessThan(LocalDate date);
 
+    // Same as above but excluding REPLACED certificates - once a renewal completes, the old
+    // certificate is done and should stop cluttering "needs attention" views (dashboard,
+    // notifications), even if its old expiration date is still in the past/near future.
+    List<Certificate> findByExpirationDateBetweenAndStatusNot(LocalDate from, LocalDate to, String status);
+
+    long countByExpirationDateBetweenAndStatusNot(LocalDate from, LocalDate to, String status);
+
+    long countByExpirationDateLessThanAndStatusNot(LocalDate date, String status);
+
     // Certificates issued by this one (e.g. leaf certificates signed by an intermediate CA).
     List<Certificate> findByIssuerCertificateId(Long issuerCertificateId);
 }

@@ -27,8 +27,10 @@ import java.util.Set;
 public class CertificateService {
 
     // The lifecycle status is a manual, operator-set fact ("was this certificate revoked?"),
-    // independent of the expiration-date-driven semaphore. Kept deliberately small: anything
-    // beyond active/revoked (e.g. a renewal) is represented by issuing a new certificate record.
+    // independent of the expiration-date-driven semaphore. REPLACED is a third value but is
+    // deliberately not in this set - it's never settable through the regular edit form, only
+    // reachable by completing a renewal (see markReplaced() / AssetRenewalService.complete()),
+    // so a REPLACED certificate always has a renewal record explaining why.
     private static final Set<String> VALID_STATUSES = Set.of("ACTIVE", "REVOKED");
 
     private final CertificateRepository certificateRepository;
@@ -72,6 +74,15 @@ public class CertificateService {
             syncApplicationLinks(cert.getId(), request.applicationLinks());
         }
         return toResponse(getEntity(cert.getId()));
+    }
+
+    // Called only from AssetRenewalService.complete() once a renewal is done - see the note
+    // on VALID_STATUSES above for why this bypasses the normal status validation in update().
+    public void markReplaced(Long id) {
+        Certificate cert = getEntity(id);
+        auditService.logFieldChange("Certificate", id, "status", cert.getStatus(), "REPLACED");
+        cert.setStatus("REPLACED");
+        certificateRepository.save(cert);
     }
 
     public void delete(Long id) {

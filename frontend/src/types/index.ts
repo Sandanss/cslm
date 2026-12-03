@@ -23,6 +23,23 @@ export interface ApplicationLink {
 
 export type SemaphoreStatus = 'GREEN' | 'YELLOW' | 'ORANGE' | 'RED' | 'EXPIRED';
 
+export type RenewalStatus = 'REQUESTED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+
+export interface AssetRenewal {
+  id: number;
+  assetType: string;
+  assetId: number;
+  assetName: string | null;
+  status: RenewalStatus;
+  requestedBy: string;
+  requestedAt: string;
+  updatedBy: string | null;
+  updatedAt: string | null;
+  newAssetId: number | null;
+  newAssetName: string | null;
+  notes: string | null;
+}
+
 // Another certificate in the same chain of trust (issuer or issued), with its own semaphore so
 // an about-to-expire intermediate is visible even when the certificate being viewed is healthy.
 export interface CertificateChainSummary {

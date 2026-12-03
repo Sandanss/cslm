@@ -34,9 +34,9 @@ public class DashboardService {
         LocalDate today = LocalDate.now();
         LocalDate horizon = today.plusDays(semaphoreService.yellowMaxDays());
 
-        long certExpiringSoon = certificateRepository.countByExpirationDateBetween(today, horizon);
+        long certExpiringSoon = certificateRepository.countByExpirationDateBetweenAndStatusNot(today, horizon, "REPLACED");
         long secretExpiringSoon = secretRepository.countByExpirationDateBetween(today, horizon);
-        long certExpired = certificateRepository.countByExpirationDateLessThan(today);
+        long certExpired = certificateRepository.countByExpirationDateLessThanAndStatusNot(today, "REPLACED");
         long secretExpired = secretRepository.countByExpirationDateLessThan(today);
 
         Map<SemaphoreStatus, Long> counts = new EnumMap<>(SemaphoreStatus.class);
@@ -44,6 +44,9 @@ public class DashboardService {
             counts.put(s, 0L);
         }
         for (Certificate c : certificateRepository.findAll()) {
+            if ("REPLACED".equals(c.getStatus())) {
+                continue; // already renewed - don't clutter the semaphore summary
+            }
             counts.merge(semaphoreService.statusFor(c.getExpirationDate()), 1L, Long::sum);
         }
         for (Secret s : secretRepository.findAll()) {
@@ -67,7 +70,7 @@ public class DashboardService {
 
         List<ExpiringAssetResponse> result = new ArrayList<>();
 
-        for (Certificate c : certificateRepository.findByExpirationDateBetween(today.minusYears(50), horizon)) {
+        for (Certificate c : certificateRepository.findByExpirationDateBetweenAndStatusNot(today.minusYears(50), horizon, "REPLACED")) {
             result.add(toExpiringAsset(AssetCategory.CERTIFICATE, c.getId(), c.getName(), c.getEnvironment().getName(),
                     c.getTeam() == null ? null : c.getTeam().getName(), c.getExpirationDate()));
         }
