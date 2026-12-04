@@ -1,7 +1,10 @@
 package com.cslm.config;
 
+import com.cslm.security.GoogleOAuth2LoginSuccessHandler;
+import com.cslm.security.GoogleSsoProperties;
 import com.cslm.security.JwtAuthFilter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -11,7 +14,6 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -28,17 +30,18 @@ public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final UserDetailsService userDetailsService;
+    private final PasswordEncoder passwordEncoder;
+    private final GoogleSsoProperties googleSsoProperties;
+    private final GoogleOAuth2LoginSuccessHandler googleOAuth2LoginSuccessHandler;
 
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
-    }
+    @Value("${cslm.frontend.base-url}")
+    private String frontendBaseUrl;
 
     @Bean
     public DaoAuthenticationProvider authenticationProvider() {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
         provider.setUserDetailsService(userDetailsService);
-        provider.setPasswordEncoder(passwordEncoder());
+        provider.setPasswordEncoder(passwordEncoder);
         return provider;
     }
 
@@ -70,7 +73,11 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/auth/login", "/api/auth/config").permitAll()
+                        // Google's redirect dance - harmless to leave public when SSO is off:
+                        // with no oauth2Login() configured below, nothing maps these paths and
+                        // they just 404 instead of a confusing 401.
+                        .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
                         // Health is public (no details - see management.endpoint.health.show-details)
                         // so load balancers/orchestrators can probe it without credentials.
@@ -81,6 +88,18 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+
+        // Toggle: cslm.sso.google.enabled (SSO_GOOGLE_ENABLED). Off -> this block never runs,
+        // ClientRegistrationRepository doesn't even exist (see OAuth2ClientConfig), and the
+        // app behaves exactly as it did before Google SSO existed.
+        if (googleSsoProperties.isEnabled()) {
+            http.oauth2Login(oauth2 -> oauth2
+                    .successHandler(googleOAuth2LoginSuccessHandler)
+                    .failureHandler((request, response, exception) ->
+                            response.sendRedirect(frontendBaseUrl + "/login?ssoError=1"))
+            );
+        }
+
         return http.build();
     }
 }

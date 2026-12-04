@@ -53,6 +53,16 @@ services:
       JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-480}
       NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
       NOTIFICATIONS_CRON: ${NOTIFICATIONS_CRON:-0 0 7 * * *}
+      # Google SSO (optional, off by default): set SSO_GOOGLE_ENABLED=true plus a real
+      # GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET from https://console.cloud.google.com/ to
+      # turn it on - with it off (default) the app behaves exactly as without this
+      # feature. FRONTEND_BASE_URL must match wherever the frontend is actually reachable
+      # (8081 here, since that's the host port this compose file maps it to) - Google
+      # redirects the browser back there after a successful login.
+      SSO_GOOGLE_ENABLED: ${SSO_GOOGLE_ENABLED:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:8081}
       # Switches logback-spring.xml to one-JSON-object-per-line console output
       # (see backend/src/main/resources/logback-spring.xml), ready for a log shipper.
       SPRING_PROFILES_ACTIVE: docker

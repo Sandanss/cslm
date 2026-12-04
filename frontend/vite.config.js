@@ -11,6 +11,17 @@ export default defineConfig({
                 target: process.env.VITE_DEV_API_TARGET || 'http://localhost:8080',
                 changeOrigin: true,
             },
+            // Google SSO's redirect dance (only active when cslm.sso.google.enabled=true on
+            // the backend) - '/login/oauth2' is scoped to that exact prefix so it never
+            // shadows the SPA's own '/login' route.
+            '/oauth2': {
+                target: process.env.VITE_DEV_API_TARGET || 'http://localhost:8080',
+                changeOrigin: true,
+            },
+            '/login/oauth2': {
+                target: process.env.VITE_DEV_API_TARGET || 'http://localhost:8080',
+                changeOrigin: true,
+            },
         },
     },
     preview: {

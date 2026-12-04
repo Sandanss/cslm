@@ -35,6 +35,13 @@ public class User {
     @Builder.Default
     private Boolean active = true;
 
+    // LOCAL (username/password, set by an admin) or GOOGLE (self-provisioned on first
+    // Google sign-in via cslm.sso.google - see GoogleOAuth2LoginSuccessHandler). A GOOGLE
+    // user starts out with no roles until an admin assigns one.
+    @Column(name = "auth_provider", nullable = false, length = 20)
+    @Builder.Default
+    private String authProvider = "LOCAL";
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "user_roles",
             joinColumns = @JoinColumn(name = "user_id"),

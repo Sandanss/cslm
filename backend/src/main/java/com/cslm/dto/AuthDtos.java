@@ -18,4 +18,8 @@ public class AuthDtos {
             List<String> roles,
             LocalDateTime expiresAt
     ) {}
+
+    // Tells the frontend whether to offer "Sign in with Google" - driven entirely by
+    // cslm.sso.google.enabled, so the UI always matches what the backend will actually do.
+    public record AuthConfigResponse(boolean googleSsoEnabled) {}
 }

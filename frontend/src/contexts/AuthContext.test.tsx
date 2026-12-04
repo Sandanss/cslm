@@ -5,6 +5,12 @@ import { AuthProvider, useAuth } from './AuthContext';
 const loginMock = vi.hoisted(() => vi.fn());
 vi.mock('../api/endpoints', () => ({ login: loginMock }));
 
+function fakeJwt(payload: Record<string, unknown>): string {
+  const base64url = (obj: object) =>
+    btoa(JSON.stringify(obj)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${base64url({ alg: 'none' })}.${base64url(payload)}.fake-signature`;
+}
+
 describe('AuthContext', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -111,5 +117,52 @@ describe('AuthContext', () => {
 
   it('useAuth() throws when used outside an AuthProvider', () => {
     expect(() => renderHook(() => useAuth())).toThrow('useAuth must be used within AuthProvider');
+  });
+
+  it('loginWithToken() decodes the JWT and stores it like a normal login', () => {
+    const token = fakeJwt({ sub: 'new.user@example.com', roles: [] });
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+
+    act(() => {
+      result.current.loginWithToken(token);
+    });
+
+    expect(result.current.isAuthenticated).toBe(true);
+    expect(result.current.username).toBe('new.user@example.com');
+    expect(result.current.roles).toEqual([]);
+    expect(localStorage.getItem('cslm_token')).toBe(token);
+    expect(JSON.parse(localStorage.getItem('cslm_user')!)).toEqual({ username: 'new.user@example.com', roles: [] });
+  });
+
+  it('loginWithToken() throws on a malformed token and leaves storage untouched', () => {
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+
+    expect(() => result.current.loginWithToken('not-a-jwt')).toThrow('Invalid token');
+    expect(localStorage.getItem('cslm_token')).toBeNull();
+    expect(result.current.isAuthenticated).toBe(false);
+  });
+
+  it('isPendingApproval is true for an authenticated user with zero roles (a fresh Google SSO signup)', () => {
+    const token = fakeJwt({ sub: 'pending.user@example.com', roles: [] });
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+
+    act(() => {
+      result.current.loginWithToken(token);
+    });
+
+    expect(result.current.isPendingApproval).toBe(true);
+  });
+
+  it('isPendingApproval is false once the user has at least one role', () => {
+    localStorage.setItem('cslm_user', JSON.stringify({ username: 'jsmith', roles: ['OPERATOR'] }));
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+
+    expect(result.current.isPendingApproval).toBe(false);
+  });
+
+  it('isPendingApproval is false for an unauthenticated user', () => {
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+
+    expect(result.current.isPendingApproval).toBe(false);
   });
 });

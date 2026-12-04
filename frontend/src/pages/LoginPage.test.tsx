@@ -6,7 +6,9 @@ import LoginPage from './LoginPage';
 
 const loginMock = vi.hoisted(() => vi.fn());
 const useAuthMock = vi.hoisted(() => vi.fn());
+const getAuthConfigMock = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/AuthContext', () => ({ useAuth: useAuthMock }));
+vi.mock('../api/endpoints', () => ({ getAuthConfig: getAuthConfigMock }));
 
 function renderLoginPage() {
   return render(
@@ -23,7 +25,9 @@ describe('LoginPage', () => {
   beforeEach(() => {
     loginMock.mockReset();
     useAuthMock.mockReset();
+    getAuthConfigMock.mockReset();
     useAuthMock.mockReturnValue({ isAuthenticated: false, login: loginMock });
+    getAuthConfigMock.mockResolvedValue({ googleSsoEnabled: false });
   });
 
   it('redirects to the dashboard when already authenticated', () => {
@@ -83,5 +87,32 @@ describe('LoginPage', () => {
 
     resolveLogin();
     await waitFor(() => expect(screen.getByText('Dashboard Home')).toBeInTheDocument());
+  });
+
+  it('does not show the Google sign-in option when SSO is disabled', async () => {
+    renderLoginPage();
+
+    await waitFor(() => expect(getAuthConfigMock).toHaveBeenCalled());
+    expect(screen.queryByRole('link', { name: /iniciar sesión con google/i })).not.toBeInTheDocument();
+  });
+
+  it('shows the Google sign-in option when SSO is enabled', async () => {
+    getAuthConfigMock.mockResolvedValue({ googleSsoEnabled: true });
+
+    renderLoginPage();
+
+    expect(await screen.findByRole('link', { name: /iniciar sesión con google/i })).toBeInTheDocument();
+  });
+
+  it('shows an error message when redirected back with ssoError', () => {
+    render(
+      <MemoryRouter initialEntries={['/login?ssoError=1']}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText(/no se pudo completar el inicio de sesión con google/i)).toBeInTheDocument();
   });
 });

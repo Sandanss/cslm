@@ -26,6 +26,11 @@ cslm:
     allowed-origins: http://localhost:5173
   notifications:
     enabled: false
+  sso:
+    google:
+      enabled: false
+  frontend:
+    base-url: http://localhost:5173
 
 management:
   endpoints:

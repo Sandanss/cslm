@@ -39,10 +39,19 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     List<GrantedAuthority> authorities = roles == null ? List.of() :
                             roles.stream().map(r -> (GrantedAuthority) new SimpleGrantedAuthority("ROLE_" + r)).toList();
 
-                    var authToken = new UsernamePasswordAuthenticationToken(username, null, authorities);
-                    authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                    SecurityContextHolder.getContext().setAuthentication(authToken);
-                    MDC.put(MDC_USER_KEY, username);
+                    // A token with no roles (a Google SSO user an admin hasn't assigned one
+                    // to yet - see GoogleOAuth2LoginSuccessHandler) never gets authenticated
+                    // here, not even as a plain "authenticated but no role" principal: every
+                    // business endpoint only checks roles, never bare authentication, so
+                    // leaving this unauthenticated is what makes "no role = no API access at
+                    // all" actually hold, instead of only blocking the write endpoints that
+                    // happen to carry an explicit @PreAuthorize.
+                    if (!authorities.isEmpty()) {
+                        var authToken = new UsernamePasswordAuthenticationToken(username, null, authorities);
+                        authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                        SecurityContextHolder.getContext().setAuthentication(authToken);
+                        MDC.put(MDC_USER_KEY, username);
+                    }
                 }
             } catch (Exception ignored) {
                 SecurityContextHolder.clearContext();

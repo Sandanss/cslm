@@ -54,6 +54,16 @@ cslm:
   notifications:
     enabled: ${NOTIFICATIONS_ENABLED:true}
     cron: ${NOTIFICATIONS_CRON:0 0 7 * * *}
+  # Single sign-on con Google: apagado (default) deja la app exactamente como estaba
+  # (solo login local). Prendido, agrega "Iniciar sesion con Google" - ver README.
+  sso:
+    google:
+      enabled: ${SSO_GOOGLE_ENABLED:false}
+      client-id: ${GOOGLE_CLIENT_ID:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:}
+  frontend:
+    # A donde redirigir luego del login con Google (debe ser el origen donde corre el SPA).
+    base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
 
 springdoc:
   swagger-ui:

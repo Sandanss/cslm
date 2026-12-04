@@ -51,8 +51,9 @@ Observabilidad vía Actuator + Micrometer/Prometheus y logs correlacionados por 
 **Seguridad** — Spring Security + JWT propio (`/api/auth/login`). Roles: `ADMIN` (CRUD completo +
 configuración de administración + gestión de usuarios/roles), `OPERATOR` (crear/actualizar
 certificados, secretos, aplicaciones y sus vínculos, sin eliminar ni administrar catálogos),
-`VIEWER` (solo lectura). Pensado para que una futura integración OAuth2/OIDC/SSO solo tenga que
-reemplazar el login/la emisión del token, no el modelo de autorización.
+`VIEWER` (solo lectura). SSO opcional con Google (ver más abajo): emite el mismo JWT que el login
+local, así que el resto del modelo de autorización no se tocó — solo cambia quién emite el token
+y que un usuario recién creado por Google arranca sin ningún rol hasta que un admin se lo asigna.
 
 **Notificaciones** — `NotificationRule` define umbrales configurables de días de anticipación
 (90/60/30/15/7/1/0, cada uno activable por separado). Un job diario `@Scheduled`
@@ -144,9 +145,10 @@ cd backend
 Cubre, entre otros: umbrales del semáforo, notificaciones (envío por equipo, fallos de SMTP,
 métricas), el job de vencimientos (resiliencia ante un activo roto, tracking de la última corrida),
 el grafo de dependencias (incluida la cadena de emisores de certificados), altas/bajas de
-vínculos aplicación↔activo, auditoría, login/JWT, y la seguridad de `/actuator`. Además de tests
-unitarios con Mockito, hay dos `@SpringBootTest` de integración (flujo de aceptación completo y
-endpoints de `/actuator`) que corren contra una base H2 en memoria.
+vínculos aplicación↔activo, auditoría, el workflow de renovación de certificados, exportación a
+CSV, login/JWT, el SSO con Google (apagado y prendido, incluyendo que un token sin roles no
+autentica nada), y la seguridad de `/actuator`. Además de tests unitarios con Mockito, varios
+`@SpringBootTest` de integración corren contra una base H2 en memoria.
 
 ```bash
 cd frontend
@@ -154,13 +156,42 @@ npm test
 ```
 
 Cubre el semáforo (mapas y componente), el cliente HTTP (interceptores de auth/401), el contexto
-de autenticación y la pantalla de login, con Vitest + Testing Library.
+de autenticación (incluido `loginWithToken` y el estado "pendiente de aprobación"), la pantalla de
+login (con y sin SSO de Google) y la de callback de OAuth2, con Vitest + Testing Library.
 
 ## Variables de entorno
 
 Ver `.env.example` para la lista completa (credenciales de base de datos, SMTP, secreto/expiración
 del JWT, orígenes permitidos por CORS, cron de notificaciones). Nada sensible está escrito en el
 código ni en las imágenes.
+
+## Single sign-on con Google (opcional)
+
+Apagado por defecto — `SSO_GOOGLE_ENABLED=false` (o ausente) deja la app exactamente igual que sin
+esta funcionalidad: solo login local con usuario/contraseña. El flag vive en
+`application.yml` → `cslm.sso.google.enabled`, y controla tanto el backend (si se registra o no el
+filtro de login OAuth2 de Spring Security) como el frontend (si se muestra el botón "Iniciar sesión
+con Google").
+
+**Prenderlo:**
+1. Crear credenciales OAuth2 en [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+   (tipo "Aplicación web"), con `http://localhost:8081/login/oauth2/code/google` (o el dominio real)
+   como URI de redirección autorizada.
+2. Setear en `.env`: `SSO_GOOGLE_ENABLED=true`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, y
+   `FRONTEND_BASE_URL` apuntando a donde sea que esté el frontend (por defecto
+   `http://localhost:8081` en docker-compose).
+3. `docker compose up --build backend` (o reiniciar el backend si ya estaba corriendo).
+
+**Cómo funciona:** cualquiera con una cuenta de Google puede autenticarse, pero el usuario que se
+crea automáticamente queda **sin ningún rol asignado** — el backend rechaza cualquier llamada a la
+API para un token sin roles (no solo las de escritura), así que esa cuenta no puede ver ni hacer
+nada hasta que un administrador le asigne un rol desde **Administración → Usuarios** (el mismo CRUD
+que ya existe para usuarios locales). Mientras tanto, el usuario ve una pantalla de "cuenta
+pendiente de aprobación" en vez del resto de la app. Después de que el admin le asigna el rol, la
+persona tiene que volver a iniciar sesión (el token ya emitido no se actualiza solo).
+
+El login local (usuario/contraseña) sigue funcionando sin cambios, con o sin SSO prendido — son
+mecanismos independientes, no uno reemplaza al otro.
 
 ## Observabilidad y operación
 

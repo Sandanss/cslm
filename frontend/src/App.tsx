@@ -2,6 +2,8 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext';
 import AppLayout from './layout/AppLayout';
 import LoginPage from './pages/LoginPage';
+import OAuth2CallbackPage from './pages/OAuth2CallbackPage';
+import PendingApprovalPage from './pages/PendingApprovalPage';
 import DashboardPage from './pages/DashboardPage';
 import CertificatesPage from './pages/CertificatesPage';
 import CertificateDetailPage from './pages/CertificateDetailPage';
@@ -15,9 +17,12 @@ import AdministrationPage from './pages/AdministrationPage';
 import GraphPage from './pages/GraphPage';
 
 function ProtectedLayout() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isPendingApproval } = useAuth();
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+  if (isPendingApproval) {
+    return <PendingApprovalPage />;
   }
   return <AppLayout />;
 }
@@ -26,6 +31,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/oauth2/callback" element={<OAuth2CallbackPage />} />
       <Route path="/" element={<ProtectedLayout />}>
         <Route index element={<DashboardPage />} />
         <Route path="certificates" element={<CertificatesPage />} />

@@ -1,18 +1,34 @@
-import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
-import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Alert, Box, Button, Divider, Paper, TextField, Typography } from '@mui/material';
 import { useAuth } from '../contexts/AuthContext';
-import { errorMessage } from '../api/client';
+import { API_BASE_URL, errorMessage } from '../api/client';
+import { getAuthConfig } from '../api/endpoints';
 import logo from '../assets/logo.png'
 
+// The browser must navigate to the backend's own OAuth2 endpoint (a real page load,
+// not an axios call) - API_BASE_URL is normally just "/api" (proxied), so strip that
+// suffix to get the backend's origin/prefix on its own.
+const BACKEND_BASE_URL = API_BASE_URL.replace(/\/api\/?$/, '');
 
 export default function LoginPage() {
   const { isAuthenticated, login } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [googleSsoEnabled, setGoogleSsoEnabled] = useState(false);
+
+  useEffect(() => {
+    getAuthConfig()
+      .then((config) => setGoogleSsoEnabled(config.googleSsoEnabled))
+      .catch(() => setGoogleSsoEnabled(false));
+    if (searchParams.get('ssoError')) {
+      setError('No se pudo completar el inicio de sesión con Google. Intentá de nuevo.');
+    }
+  }, [searchParams]);
 
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
@@ -85,6 +101,20 @@ export default function LoginPage() {
             {loading ? 'Ingresando...' : 'Iniciar sesión'}
           </Button>
         </form>
+        {googleSsoEnabled && (
+          <>
+            <Divider sx={{ my: 2 }}>o</Divider>
+            <Button
+              variant="outlined"
+              fullWidth
+              size="large"
+              component="a"
+              href={`${BACKEND_BASE_URL}/oauth2/authorization/google`}
+            >
+              Iniciar sesión con Google
+            </Button>
+          </>
+        )}
         <Typography variant="caption" color="text.secondary" sx={{ mt: 2, display: 'block' }}>
           Usuarios de prueba: admin / Admin123!, operator / Operator123!, viewer / Viewer123!
         </Typography>

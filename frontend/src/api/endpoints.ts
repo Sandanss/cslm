@@ -32,6 +32,8 @@ export interface LoginResponse {
 }
 export const login = (username: string, password: string) =>
   apiClient.post<LoginResponse>('/auth/login', { username, password }).then((r) => r.data);
+export const getAuthConfig = () =>
+  apiClient.get<{ googleSsoEnabled: boolean }>('/auth/config').then((r) => r.data);
 
 // ---- Dashboard ----
 export const getDashboardSummary = () => apiClient.get<DashboardSummary>('/dashboard/summary').then((r) => r.data);
