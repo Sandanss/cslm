@@ -3,6 +3,13 @@ services:
     image: mysql:8.0
     container_name: cslm-mysql
     restart: unless-stopped
+    # log_bin_trust_function_creators: V7__audit_log_immutability.sql creates
+    # triggers on audit_log; MySQL refuses CREATE TRIGGER/FUNCTION from a user
+    # without SUPER while binary logging is on, unless this is set (error
+    # 1419). The app's DB user intentionally never gets SUPER, so this is the
+    # server-side way to allow it. A managed MySQL (RDS, Azure) exposes this
+    # same flag as an instance/cluster parameter - a DBA enables it there.
+    command: --log-bin-trust-function-creators=1
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
       MYSQL_DATABASE: ${DB_NAME:-cslm}

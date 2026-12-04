@@ -111,6 +111,36 @@ Mobile Banking, Payments, Treasury), 4 equipos, 5 ambientes y 10 certificados + 
 fechas de expiración que cubren todos los estados del semáforo (verde / amarillo / naranja / rojo
 / vencido).
 
+## Auditoría inmutable
+
+`audit_log` es un registro de cumplimiento: una vez escrita una fila, nadie debe poder
+modificarla o borrarla — ni un bug futuro, ni alguien con las credenciales de la propia
+aplicación, ni un DBA con un cliente SQL directo. Esto se implementa en dos capas
+independientes (defensa en profundidad):
+
+1. **Triggers** (`V7__audit_log_immutability.sql`, aplicado automáticamente por Flyway):
+   `BEFORE UPDATE` / `BEFORE DELETE` en `audit_log` que siempre fallan con
+   `SIGNAL SQLSTATE '45000'`. Bloquean la operación para **cualquier** usuario de MySQL,
+   incluido `root`.
+   - Requiere que el servidor tenga `log_bin_trust_function_creators=1` (ver
+     `docker-compose.yml`, servicio `mysql`) — MySQL exige SUPER para crear triggers/funciones
+     mientras el binary log está activo, a menos que esta variable lo permita. En un MySQL
+     gestionado (RDS, Azure Database for MySQL) es un parámetro de instancia que un DBA debe
+     habilitar antes de que esta migración corra.
+2. **Privilegios** (`db/admin/restrict_audit_log_privileges.sql`, **no** gestionado por Flyway,
+   se ejecuta a mano por un DBA con un usuario con `GRANT OPTION`): retira `UPDATE`/`DELETE`
+   sobre `audit_log` de las credenciales que usa la propia aplicación, dejándole solo
+   `SELECT`/`INSERT` ahí. Así, aunque alguien obtenga las credenciales de la app, no puede
+   alterar el historial ni siquiera borrando primero los triggers.
+   - No es una migración porque el usuario de la app nunca debe tener `GRANT OPTION` sobre sí
+     mismo, y porque MySQL no permite "excluir" una tabla de un `GRANT ALL ON db.*` ya
+     otorgado — hay que reemplazarlo por una lista explícita por tabla. Esa lista debe
+     mantenerse al día con el esquema (comentario en el propio script); es, a propósito, un
+     paso que un DBA controla por separado de los cambios que la aplicación puede desplegar
+     por sí misma.
+   - Es idempotente: se puede volver a correr cada vez que una migración agregue una tabla que
+     la app necesite actualizar/borrar.
+
 ## Tests
 
 ```bash
