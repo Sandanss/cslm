@@ -784,11 +784,11 @@ export default function AdministrationPage() {
 
   const sections = [
     { label: 'Equipos', content: isOperatorOnly ? <MyTeamTab /> : <TeamsTab isAdmin={isAdmin} /> },
+    ...(isOperatorOnly ? [] : [{ label: 'Usuarios', content: <UsersTab isAdmin={isAdmin} /> }]),
     { label: 'Tipos de activo', content: <AssetTypesTab isAdmin={isAdmin} /> },
     { label: 'Ubicaciones', content: <LocationTypesTab isAdmin={isAdmin} /> },
     ...(isOperatorOnly ? [] : [{ label: 'Reglas de notificación', content: <NotificationRulesTab isAdmin={isAdmin} /> }]),
     ...(isOperatorOnly ? [] : [{ label: 'Umbrales del semáforo', content: <SettingsTab isAdmin={isAdmin} /> }]),
-    ...(isOperatorOnly ? [] : [{ label: 'Usuarios', content: <UsersTab isAdmin={isAdmin} /> }]),
   ];
 
   return (
