@@ -2,6 +2,8 @@
   "name": "cslm-frontend",
   "private": true,
   "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "author": "Daniel Saavedra <daniel.saavedra.fon@gmail.com>",
   "type": "module",
   "scripts": {
     "dev": "vite",

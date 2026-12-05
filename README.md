@@ -265,3 +265,12 @@ CSLM/
   particionarse o moverse a un scheduler distribuido más adelante sin cambiar el comportamiento.
 - La plantilla de carga masiva de certificados existe, pero el endpoint que la procese todavía no
   está implementado.
+
+## Licencia
+
+Copyright (C) 2026 Daniel Saavedra <daniel.saavedra.fon@gmail.com>
+
+Este programa es software libre: puede redistribuirlo y/o modificarlo bajo los términos de la
+Licencia Pública General Affero de GNU (GNU AGPL) publicada por la Free Software Foundation,
+ya sea la versión 3 de la licencia, o (a su elección) cualquier versión posterior. Ver el
+archivo [`LICENSE`](./LICENSE) para el texto completo.
