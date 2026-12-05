@@ -153,7 +153,7 @@ export default function CertificateDetailPage() {
         </Grid>
       </Paper>
 
-      <RenewalSection certificateId={cert.id} canWrite={canWrite} onChanged={load} />
+      <RenewalSection certificate={cert} canWrite={canWrite} onChanged={load} />
 
       {(cert.issuerCertificate || cert.issuedCertificates.length > 0) && (
         <Paper variant="outlined" sx={{ p: 3, mb: 3 }}>

@@ -3,17 +3,26 @@ package com.cslm.service;
 import com.cslm.audit.AuditService;
 import com.cslm.domain.AssetCategory;
 import com.cslm.domain.AssetRenewal;
+import com.cslm.domain.Certificate;
 import com.cslm.domain.RenewalStatus;
 import com.cslm.dto.AssetRenewalDtos.AssetRenewalResponse;
+import com.cslm.dto.CertificateDtos.CertificateParseResponse;
+import com.cslm.dto.CertificateDtos.CertificateRequest;
+import com.cslm.dto.CertificateDtos.CertificateResponse;
+import com.cslm.dto.CommonDtos.ApplicationLinkRequest;
 import com.cslm.exception.BadRequestException;
 import com.cslm.exception.ResourceNotFoundException;
+import com.cslm.repository.ApplicationAssetRepository;
 import com.cslm.repository.AssetRenewalRepository;
 import com.cslm.repository.CertificateRepository;
 import com.cslm.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.security.cert.X509Certificate;
+import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -51,7 +60,10 @@ public class AssetRenewalService {
 
     private final AssetRenewalRepository assetRenewalRepository;
     private final CertificateRepository certificateRepository;
+    private final ApplicationAssetRepository applicationAssetRepository;
     private final CertificateService certificateService;
+    private final CertificateParsingService certificateParsingService;
+    private final CsrService csrService;
     private final AuditService auditService;
 
     public List<AssetRenewalResponse> findForCertificate(Long certificateId) {
@@ -98,6 +110,71 @@ public class AssetRenewalService {
         return toResponse(assetRenewalRepository.save(renewal));
     }
 
+    // Attaches (or replaces) the CSR generated in the browser for this renewal. Only the CSR
+    // itself is stored here - it carries nothing more sensitive than a public key, unlike the
+    // private key it was generated alongside, which never leaves the browser. Generating a CSR
+    // also counts as "work has started" on the renewal, so a REQUESTED renewal is bumped to
+    // IN_PROGRESS automatically.
+    public AssetRenewalResponse attachCsr(Long renewalId, String csrPem) {
+        AssetRenewal renewal = getEntity(renewalId);
+        if (!OPEN_STATUSES.contains(renewal.getStatus())) {
+            throw new BadRequestException(
+                    "Solo se puede asociar un CSR a una renovación abierta (REQUESTED o IN_PROGRESS), no " + renewal.getStatus());
+        }
+        csrService.extractSubjectPublicKeyInfo(csrPem); // validates the CSR is well-formed
+        renewal.setCsrPem(csrPem);
+        renewal.setCsrGeneratedAt(LocalDateTime.now());
+        if (renewal.getStatus() == RenewalStatus.REQUESTED) {
+            auditService.logFieldChange("AssetRenewal", renewalId, "status", renewal.getStatus(), RenewalStatus.IN_PROGRESS);
+            renewal.setStatus(RenewalStatus.IN_PROGRESS);
+        }
+        renewal.setUpdatedBy(CurrentUser.username());
+        auditService.logFieldChange("AssetRenewal", renewalId, "csrGeneratedAt", null, renewal.getCsrGeneratedAt());
+        return toResponse(assetRenewalRepository.save(renewal));
+    }
+
+    // Completes a renewal by validating that the uploaded, CA-signed certificate was indeed
+    // issued for the CSR stored on this renewal (same public key), then auto-creating the
+    // replacement Certificate record from it - carrying over the environment/team/type/
+    // application links of the certificate being replaced - and finishing through the same
+    // complete() used by the manual "pick an existing certificate" path.
+    public AssetRenewalResponse completeWithSignedCertificate(Long renewalId, MultipartFile signedCertificateFile) {
+        AssetRenewal renewal = getEntity(renewalId);
+        if (renewal.getCsrPem() == null) {
+            throw new BadRequestException(
+                    "Debe generar un CSR para esta renovación antes de cargar el certificado firmado.");
+        }
+        X509Certificate signedCert = certificateParsingService.readLeafCertificate(signedCertificateFile);
+        if (!csrService.matchesPublicKey(renewal.getCsrPem(), signedCert.getPublicKey())) {
+            throw new BadRequestException(
+                    "El certificado cargado no corresponde a la llave pública del CSR generado para esta renovación.");
+        }
+
+        Certificate oldCert = certificateRepository.findById(renewal.getAssetId())
+                .orElseThrow(() -> ResourceNotFoundException.of("Certificate", renewal.getAssetId()));
+        CertificateParseResponse parsed = certificateParsingService.toParseResponse(signedCert);
+        CertificateResponse newCert = certificateService.create(buildReplacementRequest(oldCert, parsed));
+
+        return complete(renewalId, newCert.id());
+    }
+
+    private CertificateRequest buildReplacementRequest(Certificate oldCert, CertificateParseResponse parsed) {
+        List<ApplicationLinkRequest> applicationLinks = applicationAssetRepository
+                .findByAssetTypeAndAssetId(AssetCategory.CERTIFICATE, oldCert.getId()).stream()
+                .map(aa -> new ApplicationLinkRequest(aa.getApplication().getId(),
+                        aa.getLocationType() == null ? null : aa.getLocationType().getId(), aa.getIsPrimary()))
+                .toList();
+        return new CertificateRequest(
+                oldCert.getName(), oldCert.getAlias(),
+                oldCert.getCertificateType() == null ? null : oldCert.getCertificateType().getId(),
+                parsed.commonName(), parsed.subject(), parsed.issuer(), parsed.serialNumber(),
+                parsed.algorithm(), parsed.keySize(), parsed.issueDate(), parsed.expirationDate(),
+                oldCert.getEnvironment().getId(),
+                oldCert.getTeam() == null ? null : oldCert.getTeam().getId(),
+                oldCert.getNotes(), null, null,
+                parsed.certificatePem(), oldCert.getIssuerCertificateId(), applicationLinks);
+    }
+
     public AssetRenewalResponse complete(Long renewalId, Long newCertificateId) {
         AssetRenewal renewal = getEntity(renewalId);
         if (!COMPLETABLE_FROM.contains(renewal.getStatus())) {
@@ -137,6 +214,6 @@ public class AssetRenewalService {
                 certificateRepository.findById(r.getNewAssetId()).map(c -> c.getName()).orElse(null);
         return new AssetRenewalResponse(r.getId(), r.getAssetType().name(), r.getAssetId(), assetName,
                 r.getStatus(), r.getRequestedBy(), r.getRequestedAt(), r.getUpdatedBy(), r.getUpdatedAt(),
-                r.getNewAssetId(), newAssetName, r.getNotes());
+                r.getNewAssetId(), newAssetName, r.getCsrPem(), r.getCsrGeneratedAt(), r.getNotes());
     }
 }

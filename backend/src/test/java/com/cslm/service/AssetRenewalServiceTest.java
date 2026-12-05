@@ -3,15 +3,24 @@ package com.cslm.service;
 import com.cslm.audit.AuditService;
 import com.cslm.domain.AssetCategory;
 import com.cslm.domain.AssetRenewal;
+import com.cslm.domain.Environment;
 import com.cslm.domain.RenewalStatus;
 import com.cslm.dto.AssetRenewalDtos.AssetRenewalResponse;
+import com.cslm.dto.CertificateDtos.CertificateParseResponse;
+import com.cslm.dto.CertificateDtos.CertificateRequest;
+import com.cslm.dto.CertificateDtos.CertificateResponse;
 import com.cslm.exception.BadRequestException;
 import com.cslm.exception.ResourceNotFoundException;
 import com.cslm.repository.AssetRenewalRepository;
 import com.cslm.repository.CertificateRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.security.PublicKey;
+import java.security.cert.X509Certificate;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -29,11 +38,16 @@ class AssetRenewalServiceTest {
 
     private final AssetRenewalRepository assetRenewalRepository = mock(AssetRenewalRepository.class);
     private final CertificateRepository certificateRepository = mock(CertificateRepository.class);
+    private final com.cslm.repository.ApplicationAssetRepository applicationAssetRepository =
+            mock(com.cslm.repository.ApplicationAssetRepository.class);
     private final CertificateService certificateService = mock(CertificateService.class);
+    private final CertificateParsingService certificateParsingService = mock(CertificateParsingService.class);
+    private final CsrService csrService = mock(CsrService.class);
     private final AuditService auditService = mock(AuditService.class);
 
     private final AssetRenewalService service =
-            new AssetRenewalService(assetRenewalRepository, certificateRepository, certificateService, auditService);
+            new AssetRenewalService(assetRenewalRepository, certificateRepository, applicationAssetRepository,
+                    certificateService, certificateParsingService, csrService, auditService);
 
     @Test
     void requestRenewalCreatesOneInRequestedStatus() {
@@ -165,6 +179,121 @@ class AssetRenewalServiceTest {
         ArgumentCaptor<AssetRenewal> savedCaptor = ArgumentCaptor.forClass(AssetRenewal.class);
         verify(assetRenewalRepository).save(savedCaptor.capture());
         assertThat(savedCaptor.getValue().getNewAssetId()).isEqualTo(99L);
+    }
+
+    @Test
+    void attachCsrValidatesAndStoresTheCsrAndBumpsRequestedToInProgress() {
+        AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.REQUESTED);
+        when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        when(assetRenewalRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(certificateRepository.findById(any())).thenReturn(Optional.empty());
+
+        AssetRenewalResponse response = service.attachCsr(1L, "-----BEGIN CERTIFICATE REQUEST-----");
+
+        verify(csrService).extractSubjectPublicKeyInfo("-----BEGIN CERTIFICATE REQUEST-----");
+        assertThat(response.status()).isEqualTo(RenewalStatus.IN_PROGRESS);
+        assertThat(response.csrPem()).isEqualTo("-----BEGIN CERTIFICATE REQUEST-----");
+        assertThat(response.csrGeneratedAt()).isNotNull();
+    }
+
+    @Test
+    void attachCsrRejectsWhenTheRenewalIsAlreadyClosed() {
+        AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.COMPLETED);
+        when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+
+        assertThatThrownBy(() -> service.attachCsr(1L, "csr"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("abierta");
+        verify(assetRenewalRepository, never()).save(any());
+    }
+
+    @Test
+    void completeWithSignedCertificateRejectsWhenNoCsrWasGeneratedYet() {
+        AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.IN_PROGRESS);
+        when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        MultipartFile file = new MockMultipartFile("file", "cert.pem", "application/x-pem-file", new byte[0]);
+
+        assertThatThrownBy(() -> service.completeWithSignedCertificate(1L, file))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("CSR");
+        verify(certificateService, never()).create(any());
+    }
+
+    @Test
+    void completeWithSignedCertificateRejectsWhenThePublicKeyDoesNotMatchTheCsr() {
+        AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.IN_PROGRESS);
+        renewal.setCsrPem("-----BEGIN CERTIFICATE REQUEST-----");
+        when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        X509Certificate parsedCert = mock(X509Certificate.class);
+        PublicKey publicKey = mock(PublicKey.class);
+        when(parsedCert.getPublicKey()).thenReturn(publicKey);
+        MultipartFile file = new MockMultipartFile("file", "cert.pem", "application/x-pem-file", new byte[0]);
+        when(certificateParsingService.readLeafCertificate(file)).thenReturn(parsedCert);
+        when(csrService.matchesPublicKey(renewal.getCsrPem(), publicKey)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.completeWithSignedCertificate(1L, file))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("no corresponde");
+        verify(certificateService, never()).create(any());
+    }
+
+    @Test
+    void completeWithSignedCertificateCreatesTheReplacementAndCompletesTheRenewal() {
+        AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.IN_PROGRESS);
+        renewal.setCsrPem("-----BEGIN CERTIFICATE REQUEST-----");
+        when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+
+        Environment env = Environment.builder().id(5L).build();
+        com.cslm.domain.Certificate oldCert = com.cslm.domain.Certificate.builder()
+                .id(10L).name("api-prod").environment(env).build();
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(oldCert));
+        when(applicationAssetRepository.findByAssetTypeAndAssetId(any(), eq(10L))).thenReturn(List.of());
+
+        X509Certificate parsedCert = mock(X509Certificate.class);
+        PublicKey publicKey = mock(PublicKey.class);
+        when(parsedCert.getPublicKey()).thenReturn(publicKey);
+        MultipartFile file = new MockMultipartFile("file", "cert.pem", "application/x-pem-file", new byte[0]);
+        when(certificateParsingService.readLeafCertificate(file)).thenReturn(parsedCert);
+        when(csrService.matchesPublicKey(renewal.getCsrPem(), publicKey)).thenReturn(true);
+        CertificateParseResponse parsed = new CertificateParseResponse(
+                "new.example.com", "CN=new.example.com", "CN=Test CA", "01",
+                "SHA256withRSA", 2048, LocalDate.now(), LocalDate.now().plusYears(1),
+                "new.example.com", "-----BEGIN CERTIFICATE-----");
+        when(certificateParsingService.toParseResponse(parsedCert)).thenReturn(parsed);
+
+        when(certificateService.create(any())).thenReturn(certificateResponseWithId(55L));
+        when(certificateRepository.existsById(55L)).thenReturn(true);
+        when(assetRenewalRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        AssetRenewalResponse response = service.completeWithSignedCertificate(1L, file);
+
+        assertThat(response.status()).isEqualTo(RenewalStatus.COMPLETED);
+        assertThat(response.newAssetId()).isEqualTo(55L);
+        verify(certificateService).markReplaced(10L);
+
+        ArgumentCaptor<CertificateRequest> requestCaptor = ArgumentCaptor.forClass(CertificateRequest.class);
+        verify(certificateService).create(requestCaptor.capture());
+        assertThat(requestCaptor.getValue().name()).isEqualTo("api-prod");
+        assertThat(requestCaptor.getValue().environmentId()).isEqualTo(5L);
+        assertThat(requestCaptor.getValue().commonName()).isEqualTo("new.example.com");
+    }
+
+    private CertificateResponse certificateResponseWithId(Long id) {
+        return new CertificateResponse(
+                id, "api-prod-new", null,
+                null, null,
+                null, null, null, null,
+                null, null,
+                null, null,
+                null, null,
+                null, null,
+                null, null,
+                null, "ACTIVE", null,
+                false,
+                List.of(),
+                null,
+                List.of(),
+                null, null);
     }
 
     @Test

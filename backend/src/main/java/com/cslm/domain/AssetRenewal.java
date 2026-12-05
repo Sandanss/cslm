@@ -51,6 +51,16 @@ public class AssetRenewal {
     @Column(name = "new_asset_id")
     private Long newAssetId;
 
+    // The CSR (PKCS#10) generated in the browser for this renewal. Public information only
+    // (public key + proof of possession, never a private key) - safe to persist so it can be
+    // re-downloaded and so the signed certificate uploaded later can be checked against it.
+    @Lob
+    @Column(name = "csr_pem", columnDefinition = "LONGTEXT")
+    private String csrPem;
+
+    @Column(name = "csr_generated_at")
+    private LocalDateTime csrGeneratedAt;
+
     @Column(length = 2000)
     private String notes;
 

@@ -17,6 +17,7 @@ java {
 ext {
     jjwtVersion = '0.12.6'
     springdocVersion = '2.6.0'
+    bouncyCastleVersion = '1.78.1'
 }
 
 repositories {
@@ -43,6 +44,11 @@ dependencies {
     implementation "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
     runtimeOnly "io.jsonwebtoken:jjwt-impl:${jjwtVersion}"
     runtimeOnly "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
+
+    // Parses PKCS#10 certificate requests (CSRs) - the JDK has no built-in support for this,
+    // unlike X.509 certificates (java.security.cert). Used only to read the public key out of
+    // a CSR and compare it against an uploaded signed certificate; never touches private keys.
+    implementation "org.bouncycastle:bcpkix-jdk18on:${bouncyCastleVersion}"
 
     runtimeOnly 'com.mysql:mysql-connector-j'
 

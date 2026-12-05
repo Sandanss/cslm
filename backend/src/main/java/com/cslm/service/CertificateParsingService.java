@@ -34,11 +34,13 @@ import java.util.Date;
 public class CertificateParsingService {
 
     public CertificateParseResponse parse(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new BadRequestException("Debe adjuntar un archivo de certificado.");
-        }
-        X509Certificate cert = readLeafCertificate(file);
+        return toParseResponse(readLeafCertificate(file));
+    }
 
+    // Exposed so other flows that already hold a parsed certificate (e.g. validating a signed
+    // certificate uploaded to complete a renewal) can get the same metadata without re-reading
+    // the file through the HTTP layer.
+    public CertificateParseResponse toParseResponse(X509Certificate cert) {
         String subject = cert.getSubjectX500Principal().getName();
         String issuer = cert.getIssuerX500Principal().getName();
         String commonName = extractCommonName(subject);
@@ -67,7 +69,12 @@ public class CertificateParsingService {
         }
     }
 
-    private X509Certificate readLeafCertificate(MultipartFile file) {
+    // Exposed so a flow that needs the raw certificate (e.g. to compare its public key against
+    // a stored CSR) doesn't have to duplicate this parsing.
+    public X509Certificate readLeafCertificate(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("Debe adjuntar un archivo de certificado.");
+        }
         try {
             CertificateFactory factory = CertificateFactory.getInstance("X.509");
             Collection<? extends Certificate> certs =

@@ -111,6 +111,17 @@ export const updateRenewalStatus = (renewalId: number, status: RenewalStatus, no
   apiClient.put<AssetRenewal>(`/renewals/${renewalId}/status`, { status, notes }).then((r) => r.data);
 export const completeRenewal = (renewalId: number, newCertificateId: number) =>
   apiClient.put<AssetRenewal>(`/renewals/${renewalId}/complete`, { newCertificateId }).then((r) => r.data);
+export const attachRenewalCsr = (renewalId: number, csrPem: string) =>
+  apiClient.put<AssetRenewal>(`/renewals/${renewalId}/csr`, { csrPem }).then((r) => r.data);
+export const completeRenewalWithCertificate = (renewalId: number, file: File) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return apiClient
+    .post<AssetRenewal>(`/renewals/${renewalId}/complete-with-certificate`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    .then((r) => r.data);
+};
 
 // ---- Secrets ----
 export const searchSecrets = (params: AssetSearchParams) =>
