@@ -81,7 +81,13 @@ public class UserService {
         auditService.logDelete("User", id);
     }
 
+    // A user has at most one role - zero is still allowed (that's how an admin suspends
+    // access without deleting the account, and how a self-provisioned Google SSO user sits
+    // pending approval - see GoogleOAuth2LoginSuccessHandler).
     private Set<Role> resolveRoles(List<String> roleNames) {
+        if (roleNames.size() > 1) {
+            throw new BadRequestException("A user can only have one role: " + roleNames);
+        }
         Set<Role> roles = new HashSet<>();
         for (String name : roleNames) {
             roles.add(roleRepository.findByName(name)

@@ -99,7 +99,7 @@ function MyTeamTab() {
               <TableCell>{u.username}</TableCell>
               <TableCell>{u.fullName || '-'}</TableCell>
               <TableCell>{u.email}</TableCell>
-              <TableCell>{u.roles.join(', ')}</TableCell>
+              <TableCell>{u.roles[0] || 'Sin rol'}</TableCell>
               <TableCell>{u.active ? 'Sí' : 'No'}</TableCell>
             </TableRow>
           ))}
@@ -240,7 +240,7 @@ function TeamsTab({ isAdmin }: { isAdmin: boolean }) {
                     <TableCell>{u.username}</TableCell>
                     <TableCell>{u.fullName || '-'}</TableCell>
                     <TableCell>{u.email}</TableCell>
-                    <TableCell>{u.roles.join(', ')}</TableCell>
+                    <TableCell>{u.roles[0] || 'Sin rol'}</TableCell>
                     <TableCell>{u.active ? 'Sí' : 'No'}</TableCell>
                   </TableRow>
                 ))}
@@ -676,7 +676,7 @@ function UsersTab({ isAdmin }: { isAdmin: boolean }) {
             <TableCell>Usuario</TableCell>
             <TableCell>Correo</TableCell>
             <TableCell>Nombre completo</TableCell>
-            <TableCell>Roles</TableCell>
+            <TableCell>Rol</TableCell>
             <TableCell>Equipo</TableCell>
             <TableCell>Activo</TableCell>
             {isAdmin && <TableCell align="right">Acciones</TableCell>}
@@ -688,7 +688,7 @@ function UsersTab({ isAdmin }: { isAdmin: boolean }) {
               <TableCell>{u.username}</TableCell>
               <TableCell>{u.email}</TableCell>
               <TableCell>{u.fullName || '-'}</TableCell>
-              <TableCell>{u.roles.join(', ')}</TableCell>
+              <TableCell>{u.roles[0] || 'Sin rol'}</TableCell>
               <TableCell>{u.team?.name || '-'}</TableCell>
               <TableCell>{u.active ? 'Sí' : 'No'}</TableCell>
               {isAdmin && (
@@ -737,11 +737,11 @@ function UsersTab({ isAdmin }: { isAdmin: boolean }) {
           />
           <TextField
             select
-            label="Roles"
-            SelectProps={{ multiple: true }}
-            value={form.roles || []}
-            onChange={(e) => setForm((f: any) => ({ ...f, roles: e.target.value }))}
+            label="Rol"
+            value={form.roles?.[0] || ''}
+            onChange={(e) => setForm((f: any) => ({ ...f, roles: e.target.value ? [e.target.value] : [] }))}
           >
+            {editing && <MenuItem value="">(sin rol — cuenta suspendida)</MenuItem>}
             {['ADMIN', 'OPERATOR', 'VIEWER'].map((r) => (
               <MenuItem key={r} value={r}>
                 {r}
