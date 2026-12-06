@@ -111,14 +111,20 @@ text_center(d, (600, 122), "por migraciones Flyway", f_s)
 box(d, (200, 210, 560, 360), fill=(235, 241, 247))
 text_center(d, (380, 230), "Backend", f_h)
 text_center(d, (380, 253), "Java 21 + Spring Boot 3", f_b)
-text_center(d, (380, 275), "REST + Spring Security (JWT)", f_s)
+text_center(d, (380, 275), "REST + Spring Security (JWT / OAuth2)", f_s)
 text_center(d, (380, 293), "Capas: domain · repository · service ·", f_s)
 text_center(d, (380, 309), "controller · dto · security · audit · scheduler", f_s)
-text_center(d, (380, 331), "OpenAPI / Swagger UI", f_s)
+text_center(d, (380, 331), "OpenAPI/Swagger · Actuator/Prometheus", f_s)
 
 box(d, (300, 400, 460, 450), fill=BOX_FILL2)
 text_center(d, (380, 415), "Servidor SMTP", f_h)
 text_center(d, (380, 434), "MailHog (dev) / SMTP corporativo", f_s)
+
+box(d, (580, 210, 740, 280), fill=(255, 255, 255), outline=(150, 150, 150))
+text_center(d, (660, 228), "Google (SSO)", f_s, fill=MUTED)
+text_center(d, (660, 246), "OAuth2/OIDC", f_s, fill=MUTED)
+text_center(d, (660, 262), "opcional, apagado por defecto", f_s, fill=MUTED)
+arrow(d, (580, 245), (560, 245), color=(150, 150, 150))
 
 arrow(d, (280, 95), (480, 95))
 arrow(d, (480, 105), (280, 105))
@@ -157,21 +163,20 @@ def entity(d, xy, title, rows, fill=BOX_FILL2, th=16):
         yy += 15
 
 entity(d, (20, 20, 190, 90), "teams", ["name", "description"])
-entity(d, (20, 130, 190, 210), "users", ["username", "password_hash"], fill=(235, 241, 247))
+entity(d, (20, 130, 190, 210), "users", ["username · team_id", "auth_provider"], fill=(235, 241, 247))
 entity(d, (20, 240, 190, 300), "roles", ["name"], fill=(235, 241, 247))
 
 entity(d, (240, 20, 420, 100), "applications", ["code · owner", "criticality"])
 entity(d, (240, 140, 420, 210), "environments", ["code · production", "sort_order"])
 
-entity(d, (470, 20, 660, 110), "certificates", ["common_name · issuer", "serial_number", "expiration_date"])
+entity(d, (470, 20, 660, 110), "certificates", ["common_name · issuer", "team_id · issuer_cert_id", "expiration_date"])
 entity(d, (470, 150, 660, 230), "secrets", ["storage_system", "secret_reference", "expiration_date"])
 
 entity(d, (710, 20, 880, 90), "asset_types", ["category · code"])
 entity(d, (710, 130, 880, 210), "location_types", ["code · name"])
-entity(d, (710, 240, 880, 320), "deployment_locations", ["cluster · namespace"])
 
-entity(d, (240, 260, 420, 340), "application_assets", ["asset_type · asset_id", "(N:M)"], fill=(255, 245, 230))
-entity(d, (470, 270, 660, 350), "asset_deployments", ["asset_type · asset_id", "(N:M)"], fill=(255, 245, 230))
+entity(d, (240, 260, 420, 340), "application_assets", ["asset_type · asset_id", "location_type_id (N:M)"], fill=(255, 245, 230))
+entity(d, (470, 270, 660, 350), "asset_renewals", ["asset_id · status", "csr_pem (N:M)"], fill=(255, 245, 230))
 
 entity(d, (240, 400, 420, 470), "notification_rules", ["days_before · enabled"])
 entity(d, (470, 400, 660, 470), "notification_history", ["status · sent_at"])
@@ -181,6 +186,7 @@ entity(d, (710, 400, 880, 470), "system_settings", ["setting_key/value"])
 # relations (kept orthogonal / short to avoid crossings)
 arrow(d, (190, 55), (240, 55))       # teams -> applications (1:N)
 arrow(d, (105, 90), (105, 130))      # roles -> users (placed above)
+arrow(d, (190, 165), (470, 55))      # teams/users column -> certificates.team_id (responsible team)
 arrow(d, (330, 100), (330, 140))     # applications -> environments (visual proximity only)
 arrow(d, (330, 210), (330, 260))     # applications/environments -> application_assets
 arrow(d, (420, 65), (470, 65))       # application_assets -> certificates
@@ -188,13 +194,11 @@ arrow(d, (420, 190), (470, 190))     # application_assets -> secrets (via asset_
 arrow(d, (565, 110), (565, 150))     # certificates -> secrets (visual column link)
 arrow(d, (660, 55), (710, 55))       # certificates -> asset_types
 arrow(d, (660, 190), (710, 170))     # secrets -> asset_types
-arrow(d, (565, 270), (565, 300))     # environments column -> asset_deployments
-arrow(d, (660, 300), (710, 275))     # asset_deployments -> deployment_locations
-arrow(d, (795, 210), (795, 240))     # location_types -> deployment_locations
+arrow(d, (420, 300), (710, 170))     # application_assets -> location_types
+arrow(d, (565, 110), (565, 270))     # certificates -> asset_renewals (renewal requests reference the certificate)
 arrow(d, (330, 340), (330, 400))     # application_assets -> notification_rules (same asset_id/type)
-arrow(d, (565, 350), (565, 400))     # asset_deployments -> notification_history (visual grouping)
+arrow(d, (565, 350), (565, 400))     # asset_renewals -> notification_history (visual grouping)
 arrow(d, (105, 300), (105, 400))     # roles/users column -> audit_log
-arrow(d, (795, 320), (795, 400))     # deployment_locations -> system_settings (visual grouping)
 
 save(img, "er_diagram.png")
 

@@ -425,18 +425,24 @@ REFERENCES = [
     "Elmasri, R., & Navathe, S. B. (2015). *Fundamentals of database systems* (7th ed.). Pearson.",
     "Fielding, R. T. (2000). *Architectural styles and the design of network-based software architectures* [Doctoral dissertation, University of California, Irvine].",
     "Fowler, M. (2002). *Patterns of enterprise application architecture*. Addison-Wesley.",
+    "Free Software Foundation. (2007). *GNU Affero General Public License, version 3*. https://www.gnu.org/licenses/agpl-3.0.html",
+    "Hardt, D. (2012). *The OAuth 2.0 authorization framework* (RFC 6749). Internet Engineering Task Force. https://doi.org/10.17487/RFC6749",
     "HashiCorp. (2024). *Vault documentation*. https://developer.hashicorp.com/vault",
     "Hevner, A. R., March, S. T., Park, J., & Ram, S. (2004). Design science in information systems research. *MIS Quarterly*, *28*(1), 75–105. https://doi.org/10.2307/25148625",
     "ISO/IEC. (2022). *Information security, cybersecurity and privacy protection — Information security management systems — Requirements* (ISO/IEC 27001:2022).",
     "Jones, M., Bradley, J., & Sakimura, N. (2015). *JSON web token (JWT)* (RFC 7519). Internet Engineering Task Force. https://doi.org/10.17487/RFC7519",
     "Microsoft. (2024). *Azure Key Vault documentation*. https://learn.microsoft.com/azure/key-vault/",
+    "National Institute of Standards and Technology. (2024). *Module-lattice-based digital signature standard* (FIPS 204). U.S. Department of Commerce. https://doi.org/10.6028/NIST.FIPS.204",
     "Newman, S. (2021). *Building microservices: Designing fine-grained systems* (2nd ed.). O'Reilly Media.",
+    "Nystrom, M., & Kaliski, B. (2000). *PKCS #10: Certification request syntax specification, version 1.7* (RFC 2986). Internet Engineering Task Force. https://doi.org/10.17487/RFC2986",
     "OWASP Foundation. (2021). *OWASP application security verification standard (ASVS) 4.0.3*. https://owasp.org/www-project-application-security-verification-standard/",
     "Peffers, K., Tuunanen, T., Rothenberger, M. A., & Chatterjee, S. (2007). A design science research methodology for information systems research. *Journal of Management Information Systems*, *24*(3), 45–77. https://doi.org/10.2753/MIS0742-1222240302",
     "Ponemon Institute. (2015). *2015 cost of failed trust report: When trust online breaks, businesses lose customers*. Ponemon Institute.",
     "Pressman, R. S., & Maxim, B. R. (2019). *Software engineering: A practitioner's approach* (9th ed.). McGraw-Hill Education.",
     "Richardson, C. (2018). *Microservices patterns: With examples in Java*. Manning Publications.",
+    "Sakimura, N., Bradley, J., Jones, M., de Medeiros, B., & Mortimore, C. (2014). *OpenID Connect core 1.0*. OpenID Foundation. https://openid.net/specs/openid-connect-core-1_0.html",
     "Sommerville, I. (2015). *Software engineering* (10th ed.). Pearson.",
+    "World Wide Web Consortium. (2017). *Web cryptography API* (W3C Recommendation). https://www.w3.org/TR/WebCryptoAPI/",
 ]
 
 
@@ -516,15 +522,19 @@ def add_abstract_es(doc):
         "desplegados y los responsables encargados de su gestión. Siguiendo una metodología de "
         "ciencias del diseño (Design Science Research) estructurada en seis actividades, se analizaron "
         "los requisitos funcionales y no funcionales del dominio, se diseñó un modelo de datos "
-        "relacional normalizado de diecisiete entidades, se implementó una API REST documentada con "
-        "autenticación y autorización basadas en roles, un mecanismo de semáforo de riesgo con "
-        "umbrales parametrizables, una vista de grafo de dependencias navegable en ambos sentidos, un "
-        "sistema de notificación por correo con reglas configurables y deduplicación, y un frontend "
-        "web completo, todo ello contenerizado con Docker Compose para su ejecución reproducible. La "
-        "plataforma se construyó con Java 21, Spring Boot 3, MySQL 8, React y TypeScript. La "
-        "validación, mediante pruebas automatizadas unitarias y de integración y mediante la ejecución "
-        "manual de un flujo de aceptación de dieciocho pasos, confirmó el cumplimiento de los siete "
-        "objetivos específicos planteados. Los resultados muestran que es posible construir, con "
+        "relacional normalizado de dieciséis tablas, se implementó una API REST documentada con "
+        "autenticación local y single sign-on opcional con Google, autorización basada en roles "
+        "complementada con una frontera de autorización por equipo responsable, un flujo de renovación "
+        "de certificados con generación de llaves y solicitud de firma (CSR) en el navegador del "
+        "cliente, un mecanismo de semáforo de riesgo con umbrales parametrizables, una vista de grafo "
+        "de dependencias navegable en ambos sentidos, un sistema de notificación por correo con reglas "
+        "configurables y deduplicación, y un frontend web completo, todo ello contenerizado con Docker "
+        "Compose para su ejecución reproducible. La plataforma se construyó con Java 21, Spring Boot 3, "
+        "MySQL 8, React y TypeScript, y se publica bajo licencia AGPLv3. La validación, mediante ciento "
+        "noventa y seis pruebas automatizadas unitarias y de integración (backend y frontend) y "
+        "mediante la ejecución manual de un flujo de aceptación de dieciocho pasos, confirmó el "
+        "cumplimiento de los siete objetivos específicos planteados. Los resultados muestran que es "
+        "posible construir, con "
         "tecnología de código abierto y sin infraestructura externa, una plataforma que cubre la "
         "brecha identificada entre las suites comerciales de gestión de certificados, los gestores de "
         "secretos en la nube y las herramientas ad hoc utilizadas habitualmente en la práctica "
@@ -542,7 +552,7 @@ def add_abstract_es(doc):
     val = kw.add_run(
         "certificados digitales, gestión de secretos, ciclo de vida, infraestructura de clave "
         "pública, arquitectura de software, Design Science Research, auditoría, seguridad de la "
-        "información"
+        "información, single sign-on, autorización por equipo, criptografía post-cuántica"
     )
     set_run_font(val)
 
@@ -559,14 +569,17 @@ def add_abstract_en(doc):
         "where they are deployed, and the owners responsible for their management. Following a "
         "Design Science Research methodology structured around six activities, the functional and "
         "non-functional requirements of the domain were analyzed, a normalized relational data model "
-        "of seventeen entities was designed, a documented REST API with role-based authentication and "
-        "authorization was implemented, together with a configurable expiration-risk traffic-light "
+        "of sixteen tables was designed, a documented REST API was implemented with local "
+        "authentication and optional Google single sign-on, role-based authorization complemented by "
+        "a team-based authorization boundary, a certificate renewal flow with in-browser key-pair and "
+        "certificate signing request (CSR) generation, a configurable expiration-risk traffic-light "
         "mechanism, a bidirectionally navigable dependency graph view, an email notification system "
         "with configurable rules and deduplication, and a complete web frontend, all containerized "
         "with Docker Compose for reproducible execution. The platform was built with Java 21, Spring "
-        "Boot 3, MySQL 8, React and TypeScript. Validation, through automated unit and integration "
-        "tests and through the manual execution of an eighteen-step acceptance flow, confirmed that "
-        "all seven specific objectives were met. The results show that it is possible to build, with "
+        "Boot 3, MySQL 8, React and TypeScript, and is released under the AGPLv3 license. Validation, "
+        "through 196 automated unit and integration tests (backend and frontend) and through the "
+        "manual execution of an eighteen-step acceptance flow, confirmed that all seven specific "
+        "objectives were met. The results show that it is possible to build, with "
         "open-source technology and without external infrastructure, a platform that covers the gap "
         "identified between commercial certificate lifecycle management suites, cloud secret "
         "managers, and the ad hoc tools commonly used in organizational practice."
@@ -582,7 +595,8 @@ def add_abstract_en(doc):
     set_run_font(label, italic=True)
     val = kw.add_run(
         "digital certificates, secrets management, lifecycle, public key infrastructure, software "
-        "architecture, Design Science Research, audit, information security"
+        "architecture, Design Science Research, audit, information security, single sign-on, "
+        "team-based authorization, post-quantum cryptography"
     )
     set_run_font(val)
 
