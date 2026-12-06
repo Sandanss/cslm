@@ -36,6 +36,13 @@ public class TeamController {
         return teamService.myTeamMembers();
     }
 
+    // The signed-in user's own team (null if unassigned) - lets OPERATOR/VIEWER default
+    // certificate/secret lists and the dashboard to "my team only" with an opt-out toggle.
+    @GetMapping("/my-team")
+    public TeamResponse myTeam() {
+        return teamService.myTeam();
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN')")

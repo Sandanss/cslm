@@ -44,8 +44,8 @@ public class CertificateService {
     private final AuditService auditService;
 
     public Page<CertificateResponse> search(Long environmentId, Boolean production, String status, Long typeId,
-                                             Long applicationId, String search, Pageable pageable) {
-        return certificateRepository.search(environmentId, production, status, typeId, applicationId, search, pageable)
+                                             Long applicationId, Long teamId, String search, Pageable pageable) {
+        return certificateRepository.search(environmentId, production, status, typeId, applicationId, teamId, search, pageable)
                 .map(this::toResponse);
     }
 

@@ -19,6 +19,7 @@ public interface SecretRepository extends JpaRepository<Secret, Long> {
             "(:typeId is null or s.secretType.id = :typeId) and " +
             "(:applicationId is null or s.id in (select aa.assetId from ApplicationAsset aa " +
             "   where aa.assetType = com.cslm.domain.AssetCategory.SECRET and aa.application.id = :applicationId)) and " +
+            "(:teamId is null or s.team.id = :teamId) and " +
             "(:search is null or lower(s.name) like lower(concat('%',:search,'%')) " +
             "   or lower(s.description) like lower(concat('%',:search,'%')) " +
             "   or lower(s.storageSystem) like lower(concat('%',:search,'%')))")
@@ -27,6 +28,7 @@ public interface SecretRepository extends JpaRepository<Secret, Long> {
                          @Param("status") String status,
                          @Param("typeId") Long typeId,
                          @Param("applicationId") Long applicationId,
+                         @Param("teamId") Long teamId,
                          @Param("search") String search,
                          Pageable pageable);
 
@@ -41,4 +43,16 @@ public interface SecretRepository extends JpaRepository<Secret, Long> {
     long countByExpirationDateBetween(LocalDate from, LocalDate to);
 
     long countByExpirationDateLessThan(LocalDate date);
+
+    // Team-scoped counterparts, used when an OPERATOR/VIEWER is defaulted to "my team only"
+    // (see DashboardService). Spring Data resolves "TeamId" as the nested path team.id.
+    List<Secret> findByTeamId(Long teamId);
+
+    long countByTeamId(Long teamId);
+
+    List<Secret> findByExpirationDateBetweenAndTeamId(LocalDate from, LocalDate to, Long teamId);
+
+    long countByExpirationDateBetweenAndTeamId(LocalDate from, LocalDate to, Long teamId);
+
+    long countByExpirationDateLessThanAndTeamId(LocalDate date, Long teamId);
 }

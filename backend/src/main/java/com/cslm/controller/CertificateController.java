@@ -49,9 +49,10 @@ public class CertificateController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long typeId,
             @RequestParam(required = false) Long applicationId,
+            @RequestParam(required = false) Long teamId,
             @RequestParam(required = false) String search,
             Pageable pageable) {
-        return certificateService.search(environmentId, production, status, typeId, applicationId, search, pageable);
+        return certificateService.search(environmentId, production, status, typeId, applicationId, teamId, search, pageable);
     }
 
     @GetMapping(value = "/export", produces = "text/csv")
@@ -62,9 +63,10 @@ public class CertificateController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long typeId,
             @RequestParam(required = false) Long applicationId,
+            @RequestParam(required = false) Long teamId,
             @RequestParam(required = false) String search) {
         List<CertificateResponse> certificates = certificateService
-                .search(environmentId, production, status, typeId, applicationId, search, Pageable.unpaged())
+                .search(environmentId, production, status, typeId, applicationId, teamId, search, Pageable.unpaged())
                 .getContent();
 
         List<String> headers = List.of("ID", "Nombre", "Alias", "Tipo", "Common Name", "Subject", "Issuer",

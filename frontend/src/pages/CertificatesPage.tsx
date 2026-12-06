@@ -37,12 +37,14 @@ import type { AssetType, Certificate, Environment, Team } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import CertificateFormDialog from '../components/CertificateFormDialog';
 import { useAuth } from '../contexts/AuthContext';
+import { useTeamScope } from '../hooks/useTeamScope';
 import { statusLabel } from '../i18n';
 
 export default function CertificatesPage() {
   const { hasRole } = useAuth();
   const canWrite = hasRole('ADMIN', 'OPERATOR');
   const canDelete = hasRole('ADMIN');
+  const { teamId: scopeTeamId, myTeam, showAll, setShowAll, canToggle, ready: scopeReady } = useTeamScope();
 
   const [rows, setRows] = useState<Certificate[]>([]);
   const [total, setTotal] = useState(0);
@@ -67,6 +69,7 @@ export default function CertificatesPage() {
   }, []);
 
   function load() {
+    if (!scopeReady) return; // avoid a brief unscoped fetch racing the scoped one
     searchCertificates({
       page,
       size,
@@ -74,13 +77,14 @@ export default function CertificatesPage() {
       environmentId: environmentId ? Number(environmentId) : undefined,
       production: envKind === '' ? undefined : envKind === 'PRODUCTIVE',
       status: status || undefined,
+      teamId: scopeTeamId,
     }).then((p) => {
       setRows(p.content);
       setTotal(p.totalElements);
     });
   }
 
-  useEffect(load, [page, size, search, environmentId, envKind, status]);
+  useEffect(load, [page, size, search, environmentId, envKind, status, scopeTeamId, scopeReady]);
 
   const productiveEnvIds = new Set(environments.filter((e) => e.production).map((e) => e.id));
 
@@ -96,16 +100,29 @@ export default function CertificatesPage() {
       environmentId: environmentId ? Number(environmentId) : undefined,
       production: envKind === '' ? undefined : envKind === 'PRODUCTIVE',
       status: status || undefined,
+      teamId: scopeTeamId,
     });
   }
 
   return (
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Typography variant="h4" fontWeight={700}>
-          Certificados
-        </Typography>
-        <Box sx={{ display: 'flex', gap: 1 }}>
+        <Box>
+          <Typography variant="h4" fontWeight={700}>
+            Certificados
+          </Typography>
+          {canToggle && (
+            <Typography variant="caption" color="text.secondary">
+              {showAll ? 'Mostrando certificados de todos los equipos' : `Mostrando solo certificados de ${myTeam?.name}`}
+            </Typography>
+          )}
+        </Box>
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+          {canToggle && (
+            <Button variant="text" size="small" onClick={() => setShowAll(!showAll)}>
+              {showAll ? 'Ver solo mi equipo' : 'Ver todos los certificados'}
+            </Button>
+          )}
           {canDelete && (
             <Button variant="outlined" startIcon={<FileDownloadIcon />} onClick={handleExport}>
               Exportar CSV

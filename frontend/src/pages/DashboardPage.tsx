@@ -24,6 +24,7 @@ import SemaphoreChip from '../components/SemaphoreChip';
 import { SEMAPHORE_COLORS, SEMAPHORE_ICONS, SEMAPHORE_LABELS } from '../components/semaphore';
 import { assetTypeLabel } from '../i18n';
 import { useAuth } from '../contexts/AuthContext';
+import { useTeamScope } from '../hooks/useTeamScope';
 
 function SummaryCard({ label, value, color }: { label: string; value: number | string; color?: string }) {
   return (
@@ -43,14 +44,16 @@ function SummaryCard({ label, value, color }: { label: string; value: number | s
 export default function DashboardPage() {
   const { hasRole } = useAuth();
   const canExport = hasRole('ADMIN');
+  const { teamId: scopeTeamId, myTeam, showAll, setShowAll, canToggle, ready: scopeReady } = useTeamScope();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [expiring, setExpiring] = useState<ExpiringAsset[]>([]);
   const [filter, setFilter] = useState('');
 
   useEffect(() => {
-    getDashboardSummary().then(setSummary);
-    getExpiringAssets().then(setExpiring);
-  }, []);
+    if (!scopeReady) return; // avoid a brief unscoped fetch racing the scoped one
+    getDashboardSummary(scopeTeamId).then(setSummary);
+    getExpiringAssets(undefined, scopeTeamId).then(setExpiring);
+  }, [scopeTeamId, scopeReady]);
 
   const filtered = useMemo(
     () =>
@@ -64,9 +67,23 @@ export default function DashboardPage() {
 
   return (
     <Box>
-      <Typography variant="h4" fontWeight={700} gutterBottom>
-        Panel
-      </Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+        <Box>
+          <Typography variant="h4" fontWeight={700}>
+            Panel
+          </Typography>
+          {canToggle && (
+            <Typography variant="caption" color="text.secondary">
+              {showAll ? 'Mostrando datos de todos los equipos' : `Mostrando solo datos de ${myTeam?.name}`}
+            </Typography>
+          )}
+        </Box>
+        {canToggle && (
+          <Button variant="text" size="small" onClick={() => setShowAll(!showAll)}>
+            {showAll ? 'Ver solo mi equipo' : 'Ver todo'}
+          </Button>
+        )}
+      </Box>
 
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={6} sm={3}>
@@ -129,7 +146,7 @@ export default function DashboardPage() {
                 variant="outlined"
                 size="small"
                 startIcon={<FileDownloadIcon />}
-                onClick={() => exportExpiringAssetsCsv()}
+                onClick={() => exportExpiringAssetsCsv(undefined, scopeTeamId)}
               >
                 Exportar CSV
               </Button>

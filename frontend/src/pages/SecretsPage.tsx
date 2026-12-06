@@ -37,12 +37,14 @@ import type { AssetType, Environment, Secret, Team } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import SecretFormDialog from '../components/SecretFormDialog';
 import { useAuth } from '../contexts/AuthContext';
+import { useTeamScope } from '../hooks/useTeamScope';
 import { statusLabel } from '../i18n';
 
 export default function SecretsPage() {
   const { hasRole } = useAuth();
   const canWrite = hasRole('ADMIN', 'OPERATOR');
   const canDelete = hasRole('ADMIN');
+  const { teamId: scopeTeamId, myTeam, showAll, setShowAll, canToggle, ready: scopeReady } = useTeamScope();
 
   const [rows, setRows] = useState<Secret[]>([]);
   const [total, setTotal] = useState(0);
@@ -66,19 +68,21 @@ export default function SecretsPage() {
   }, []);
 
   function load() {
+    if (!scopeReady) return; // avoid a brief unscoped fetch racing the scoped one
     searchSecrets({
       page,
       size,
       search: search || undefined,
       environmentId: environmentId ? Number(environmentId) : undefined,
       production: envKind === '' ? undefined : envKind === 'PRODUCTIVE',
+      teamId: scopeTeamId,
     }).then((p) => {
       setRows(p.content);
       setTotal(p.totalElements);
     });
   }
 
-  useEffect(load, [page, size, search, environmentId, envKind]);
+  useEffect(load, [page, size, search, environmentId, envKind, scopeTeamId, scopeReady]);
 
   const productiveEnvIds = new Set(environments.filter((e) => e.production).map((e) => e.id));
 
@@ -93,16 +97,29 @@ export default function SecretsPage() {
       search: search || undefined,
       environmentId: environmentId ? Number(environmentId) : undefined,
       production: envKind === '' ? undefined : envKind === 'PRODUCTIVE',
+      teamId: scopeTeamId,
     });
   }
 
   return (
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Typography variant="h4" fontWeight={700}>
-          Secretos
-        </Typography>
-        <Box sx={{ display: 'flex', gap: 1 }}>
+        <Box>
+          <Typography variant="h4" fontWeight={700}>
+            Secretos
+          </Typography>
+          {canToggle && (
+            <Typography variant="caption" color="text.secondary">
+              {showAll ? 'Mostrando secretos de todos los equipos' : `Mostrando solo secretos de ${myTeam?.name}`}
+            </Typography>
+          )}
+        </Box>
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+          {canToggle && (
+            <Button variant="text" size="small" onClick={() => setShowAll(!showAll)}>
+              {showAll ? 'Ver solo mi equipo' : 'Ver todos los secretos'}
+            </Button>
+          )}
           {canDelete && (
             <Button variant="outlined" startIcon={<FileDownloadIcon />} onClick={handleExport}>
               Exportar CSV

@@ -36,9 +36,10 @@ public class SecretController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long typeId,
             @RequestParam(required = false) Long applicationId,
+            @RequestParam(required = false) Long teamId,
             @RequestParam(required = false) String search,
             Pageable pageable) {
-        return secretService.search(environmentId, production, status, typeId, applicationId, search, pageable);
+        return secretService.search(environmentId, production, status, typeId, applicationId, teamId, search, pageable);
     }
 
     @GetMapping(value = "/export", produces = "text/csv")
@@ -49,9 +50,10 @@ public class SecretController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long typeId,
             @RequestParam(required = false) Long applicationId,
+            @RequestParam(required = false) Long teamId,
             @RequestParam(required = false) String search) {
         List<SecretResponse> secrets = secretService
-                .search(environmentId, production, status, typeId, applicationId, search, Pageable.unpaged())
+                .search(environmentId, production, status, typeId, applicationId, teamId, search, Pageable.unpaged())
                 .getContent();
 
         List<String> headers = List.of("ID", "Nombre", "Tipo", "Descripción", "Sistema de almacenamiento",

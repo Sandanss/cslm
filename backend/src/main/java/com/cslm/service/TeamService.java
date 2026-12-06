@@ -46,6 +46,16 @@ public class TeamService {
                 .toList();
     }
 
+    /**
+     * The signed-in user's own team, or null if they have none assigned yet. Lets the
+     * frontend default certificate/secret lists and the dashboard to "my team only"
+     * without needing the admin-only /admin/users lookup.
+     */
+    public TeamResponse myTeam() {
+        User me = userRepository.findByUsername(CurrentUser.username()).orElse(null);
+        return (me == null || me.getTeam() == null) ? null : toResponse(me.getTeam());
+    }
+
     public TeamResponse findById(Long id) {
         return toResponse(getEntity(id));
     }

@@ -22,19 +22,21 @@ public class DashboardController {
     private final DashboardService dashboardService;
 
     @GetMapping("/summary")
-    public DashboardSummaryResponse summary() {
-        return dashboardService.summary();
+    public DashboardSummaryResponse summary(@RequestParam(required = false) Long teamId) {
+        return dashboardService.summary(teamId);
     }
 
     @GetMapping("/expiring")
-    public List<ExpiringAssetResponse> expiring(@RequestParam(required = false) Integer withinDays) {
-        return dashboardService.expiring(withinDays);
+    public List<ExpiringAssetResponse> expiring(@RequestParam(required = false) Integer withinDays,
+                                                 @RequestParam(required = false) Long teamId) {
+        return dashboardService.expiring(withinDays, teamId);
     }
 
     @GetMapping(value = "/expiring/export", produces = "text/csv")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<byte[]> exportExpiring(@RequestParam(required = false) Integer withinDays) {
-        List<ExpiringAssetResponse> expiring = dashboardService.expiring(withinDays);
+    public ResponseEntity<byte[]> exportExpiring(@RequestParam(required = false) Integer withinDays,
+                                                  @RequestParam(required = false) Long teamId) {
+        List<ExpiringAssetResponse> expiring = dashboardService.expiring(withinDays, teamId);
 
         List<String> headers = List.of("Activo", "Tipo", "Aplicación(es)", "Ambiente", "Equipo responsable",
                 "Vencimiento", "Días restantes", "Semáforo");

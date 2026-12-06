@@ -36,12 +36,13 @@ export const getAuthConfig = () =>
   apiClient.get<{ googleSsoEnabled: boolean }>('/auth/config').then((r) => r.data);
 
 // ---- Dashboard ----
-export const getDashboardSummary = () => apiClient.get<DashboardSummary>('/dashboard/summary').then((r) => r.data);
-export const getExpiringAssets = (withinDays?: number) =>
-  apiClient.get<ExpiringAsset[]>('/dashboard/expiring', { params: { withinDays } }).then((r) => r.data);
-export async function exportExpiringAssetsCsv(withinDays?: number) {
+export const getDashboardSummary = (teamId?: number) =>
+  apiClient.get<DashboardSummary>('/dashboard/summary', { params: { teamId } }).then((r) => r.data);
+export const getExpiringAssets = (withinDays?: number, teamId?: number) =>
+  apiClient.get<ExpiringAsset[]>('/dashboard/expiring', { params: { withinDays, teamId } }).then((r) => r.data);
+export async function exportExpiringAssetsCsv(withinDays?: number, teamId?: number) {
   const response = await apiClient.get<Blob>('/dashboard/expiring/export', {
-    params: { withinDays },
+    params: { withinDays, teamId },
     responseType: 'blob',
   });
   downloadBlobResponse(response, 'proximos_vencimientos.csv');
@@ -54,6 +55,7 @@ export interface AssetSearchParams {
   status?: string;
   typeId?: number;
   applicationId?: number;
+  teamId?: number;
   search?: string;
   page?: number;
   size?: number;
@@ -169,6 +171,7 @@ export const updateTeam = (id: number, payload: Record<string, unknown>) =>
   apiClient.put<Team>(`/teams/${id}`, payload).then((r) => r.data);
 export const deleteTeam = (id: number) => apiClient.delete(`/teams/${id}`);
 export const getMyTeamMembers = () => apiClient.get<TeamMember[]>('/teams/my-members').then((r) => r.data);
+export const getMyTeam = () => apiClient.get<Team | null>('/teams/my-team').then((r) => r.data);
 
 // ---- Catalogs ----
 export const listAssetTypes = (category?: 'CERTIFICATE' | 'SECRET') =>

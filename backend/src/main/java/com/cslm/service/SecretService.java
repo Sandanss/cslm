@@ -32,8 +32,8 @@ public class SecretService {
     private final AuditService auditService;
 
     public Page<SecretResponse> search(Long environmentId, Boolean production, String status, Long typeId,
-                                        Long applicationId, String search, Pageable pageable) {
-        return secretRepository.search(environmentId, production, status, typeId, applicationId, search, pageable)
+                                        Long applicationId, Long teamId, String search, Pageable pageable) {
+        return secretRepository.search(environmentId, production, status, typeId, applicationId, teamId, search, pageable)
                 .map(this::toResponse);
     }
 

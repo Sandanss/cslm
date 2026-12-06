@@ -19,6 +19,7 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
             "(:typeId is null or c.certificateType.id = :typeId) and " +
             "(:applicationId is null or c.id in (select aa.assetId from ApplicationAsset aa " +
             "   where aa.assetType = com.cslm.domain.AssetCategory.CERTIFICATE and aa.application.id = :applicationId)) and " +
+            "(:teamId is null or c.team.id = :teamId) and " +
             "(:search is null or lower(c.name) like lower(concat('%',:search,'%')) " +
             "   or lower(c.alias) like lower(concat('%',:search,'%')) " +
             "   or lower(c.commonName) like lower(concat('%',:search,'%')) " +
@@ -29,6 +30,7 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
                               @Param("status") String status,
                               @Param("typeId") Long typeId,
                               @Param("applicationId") Long applicationId,
+                              @Param("teamId") Long teamId,
                               @Param("search") String search,
                               Pageable pageable);
 
@@ -52,6 +54,19 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
     long countByExpirationDateBetweenAndStatusNot(LocalDate from, LocalDate to, String status);
 
     long countByExpirationDateLessThanAndStatusNot(LocalDate date, String status);
+
+    // Team-scoped counterparts of the dashboard queries above, used when an OPERATOR/VIEWER
+    // is defaulted to "my team only" (see DashboardService). Spring Data resolves "TeamId"
+    // as the nested path team.id.
+    List<Certificate> findByTeamId(Long teamId);
+
+    long countByTeamId(Long teamId);
+
+    List<Certificate> findByExpirationDateBetweenAndStatusNotAndTeamId(LocalDate from, LocalDate to, String status, Long teamId);
+
+    long countByExpirationDateBetweenAndStatusNotAndTeamId(LocalDate from, LocalDate to, String status, Long teamId);
+
+    long countByExpirationDateLessThanAndStatusNotAndTeamId(LocalDate date, String status, Long teamId);
 
     // Certificates issued by this one (e.g. leaf certificates signed by an intermediate CA).
     List<Certificate> findByIssuerCertificateId(Long issuerCertificateId);
