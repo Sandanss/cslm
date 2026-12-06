@@ -5,16 +5,20 @@ import com.cslm.domain.AssetCategory;
 import com.cslm.domain.AssetRenewal;
 import com.cslm.domain.Certificate;
 import com.cslm.domain.RenewalStatus;
+import com.cslm.domain.Team;
+import com.cslm.domain.User;
 import com.cslm.dto.AssetRenewalDtos.AssetRenewalResponse;
 import com.cslm.dto.CertificateDtos.CertificateParseResponse;
 import com.cslm.dto.CertificateDtos.CertificateRequest;
 import com.cslm.dto.CertificateDtos.CertificateResponse;
 import com.cslm.dto.CommonDtos.ApplicationLinkRequest;
 import com.cslm.exception.BadRequestException;
+import com.cslm.exception.ForbiddenException;
 import com.cslm.exception.ResourceNotFoundException;
 import com.cslm.repository.ApplicationAssetRepository;
 import com.cslm.repository.AssetRenewalRepository;
 import com.cslm.repository.CertificateRepository;
+import com.cslm.repository.UserRepository;
 import com.cslm.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -61,6 +65,7 @@ public class AssetRenewalService {
     private final AssetRenewalRepository assetRenewalRepository;
     private final CertificateRepository certificateRepository;
     private final ApplicationAssetRepository applicationAssetRepository;
+    private final UserRepository userRepository;
     private final CertificateService certificateService;
     private final CertificateParsingService certificateParsingService;
     private final CsrService csrService;
@@ -73,7 +78,8 @@ public class AssetRenewalService {
     }
 
     public AssetRenewalResponse requestRenewal(Long certificateId, String notes) {
-        assertCertificateExists(certificateId);
+        Certificate cert = getCertificateEntity(certificateId);
+        assertCanManage(cert);
         if (assetRenewalRepository.existsByAssetTypeAndAssetIdAndStatusIn(AssetCategory.CERTIFICATE, certificateId, OPEN_STATUSES)) {
             throw new BadRequestException("This certificate already has an open renewal in progress");
         }
@@ -93,6 +99,7 @@ public class AssetRenewalService {
 
     public AssetRenewalResponse changeStatus(Long renewalId, RenewalStatus newStatus, String notes) {
         AssetRenewal renewal = getEntity(renewalId);
+        assertCanManage(getCertificateEntity(renewal.getAssetId()));
         if (newStatus == RenewalStatus.COMPLETED) {
             throw new BadRequestException("Use PUT /api/renewals/{id}/complete to move a renewal to COMPLETED");
         }
@@ -117,6 +124,7 @@ public class AssetRenewalService {
     // IN_PROGRESS automatically.
     public AssetRenewalResponse attachCsr(Long renewalId, String csrPem) {
         AssetRenewal renewal = getEntity(renewalId);
+        assertCanManage(getCertificateEntity(renewal.getAssetId()));
         if (!OPEN_STATUSES.contains(renewal.getStatus())) {
             throw new BadRequestException(
                     "Solo se puede asociar un CSR a una renovación abierta (REQUESTED o IN_PROGRESS), no " + renewal.getStatus());
@@ -140,6 +148,8 @@ public class AssetRenewalService {
     // complete() used by the manual "pick an existing certificate" path.
     public AssetRenewalResponse completeWithSignedCertificate(Long renewalId, MultipartFile signedCertificateFile) {
         AssetRenewal renewal = getEntity(renewalId);
+        Certificate oldCert = getCertificateEntity(renewal.getAssetId());
+        assertCanManage(oldCert);
         if (renewal.getCsrPem() == null) {
             throw new BadRequestException(
                     "Debe generar un CSR para esta renovación antes de cargar el certificado firmado.");
@@ -150,8 +160,6 @@ public class AssetRenewalService {
                     "El certificado cargado no corresponde a la llave pública del CSR generado para esta renovación.");
         }
 
-        Certificate oldCert = certificateRepository.findById(renewal.getAssetId())
-                .orElseThrow(() -> ResourceNotFoundException.of("Certificate", renewal.getAssetId()));
         CertificateParseResponse parsed = certificateParsingService.toParseResponse(signedCert);
         CertificateResponse newCert = certificateService.create(buildReplacementRequest(oldCert, parsed));
 
@@ -177,6 +185,7 @@ public class AssetRenewalService {
 
     public AssetRenewalResponse complete(Long renewalId, Long newCertificateId) {
         AssetRenewal renewal = getEntity(renewalId);
+        assertCanManage(getCertificateEntity(renewal.getAssetId()));
         if (!COMPLETABLE_FROM.contains(renewal.getStatus())) {
             throw new BadRequestException(
                     "A renewal can only be completed from IN_PROGRESS, not " + renewal.getStatus());
@@ -205,6 +214,27 @@ public class AssetRenewalService {
     private void assertCertificateExists(Long certificateId) {
         if (!certificateRepository.existsById(certificateId)) {
             throw ResourceNotFoundException.of("Certificate", certificateId);
+        }
+    }
+
+    private Certificate getCertificateEntity(Long certificateId) {
+        return certificateRepository.findById(certificateId)
+                .orElseThrow(() -> ResourceNotFoundException.of("Certificate", certificateId));
+    }
+
+    // Mirrors CertificateService/SecretService.assertCanModify(): ADMIN can manage any
+    // renewal; anyone else can only request/progress/complete a renewal for a certificate
+    // that belongs to their own team, or one with no team assigned. Without this, an
+    // operator could work around the edit restriction entirely by driving another team's
+    // certificate to REPLACED through the renewal workflow instead of a direct PUT.
+    private void assertCanManage(Certificate cert) {
+        if (CurrentUser.hasRole("ADMIN") || cert.getTeam() == null) {
+            return;
+        }
+        Long myTeamId = userRepository.findByUsername(CurrentUser.username())
+                .map(User::getTeam).map(Team::getId).orElse(null);
+        if (!cert.getTeam().getId().equals(myTeamId)) {
+            throw new ForbiddenException("No puede gestionar la renovación de un certificado de otro equipo responsable.");
         }
     }
 

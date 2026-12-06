@@ -37,6 +37,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * with no team assigned. ADMIN can always edit anything. Creating a new certificate/secret
  * is deliberately NOT restricted - any team can be assigned on create() - this only protects
  * an existing asset from being edited by someone outside its team.
+ *
+ * <p>3. "Can't manage another team's renewal" - the same boundary as #2, extended to the
+ * whole renewal workflow (request, status changes, CSR, complete): otherwise an operator
+ * could work around the edit restriction by driving another team's certificate to REPLACED
+ * through a renewal instead of a direct PUT. See AssetRenewalServiceTest for the full matrix
+ * of renewal actions this covers; this file only smoke-tests requestRenewal() over HTTP.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class TeamScopedViewsIntegrationTest {
@@ -223,6 +229,36 @@ class TeamScopedViewsIntegrationTest {
                 "expirationDate", LocalDate.now().plusDays(20).toString(),
                 "environmentId", environmentId));
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void operatorCannotRequestARenewalForACertificateBelongingToAnotherTeam() {
+        Role operatorRole = roleRepository.findByName("OPERATOR")
+                .orElseGet(() -> roleRepository.save(Role.builder().name("OPERATOR").description("Operator").build()));
+        Team teamA = teamRepository.findById(teamAId).orElseThrow();
+        String operatorToken = ensureUserAndLogin("scope-op-renewal-blocked-" + uniqueSuffix, operatorRole, teamA);
+
+        Long certId = createCertificateAndGetId("scope-renewal-cert-b-" + uniqueSuffix, teamBId);
+
+        ResponseEntity<Map> response = postJson(
+                operatorToken, "/api/certificates/" + certId + "/renewals", Map.of("notes", "CHG-0001"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void operatorCanRequestARenewalForACertificateBelongingToTheirOwnTeam() {
+        Role operatorRole = roleRepository.findByName("OPERATOR")
+                .orElseGet(() -> roleRepository.save(Role.builder().name("OPERATOR").description("Operator").build()));
+        Team teamA = teamRepository.findById(teamAId).orElseThrow();
+        String operatorToken = ensureUserAndLogin("scope-op-renewal-allowed-" + uniqueSuffix, operatorRole, teamA);
+
+        Long certId = createCertificateAndGetId("scope-renewal-cert-a-" + uniqueSuffix, teamAId);
+
+        ResponseEntity<Map> response = postJson(
+                operatorToken, "/api/certificates/" + certId + "/renewals", Map.of("notes", "CHG-0002"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     }
 
     private void createCertificate(String name, Long teamId) {

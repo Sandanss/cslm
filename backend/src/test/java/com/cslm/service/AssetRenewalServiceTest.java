@@ -3,19 +3,30 @@ package com.cslm.service;
 import com.cslm.audit.AuditService;
 import com.cslm.domain.AssetCategory;
 import com.cslm.domain.AssetRenewal;
+import com.cslm.domain.Certificate;
 import com.cslm.domain.Environment;
 import com.cslm.domain.RenewalStatus;
+import com.cslm.domain.Team;
+import com.cslm.domain.User;
 import com.cslm.dto.AssetRenewalDtos.AssetRenewalResponse;
 import com.cslm.dto.CertificateDtos.CertificateParseResponse;
 import com.cslm.dto.CertificateDtos.CertificateRequest;
 import com.cslm.dto.CertificateDtos.CertificateResponse;
 import com.cslm.exception.BadRequestException;
+import com.cslm.exception.ForbiddenException;
 import com.cslm.exception.ResourceNotFoundException;
 import com.cslm.repository.AssetRenewalRepository;
 import com.cslm.repository.CertificateRepository;
+import com.cslm.repository.UserRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.security.PublicKey;
@@ -40,6 +51,7 @@ class AssetRenewalServiceTest {
     private final CertificateRepository certificateRepository = mock(CertificateRepository.class);
     private final com.cslm.repository.ApplicationAssetRepository applicationAssetRepository =
             mock(com.cslm.repository.ApplicationAssetRepository.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
     private final CertificateService certificateService = mock(CertificateService.class);
     private final CertificateParsingService certificateParsingService = mock(CertificateParsingService.class);
     private final CsrService csrService = mock(CsrService.class);
@@ -47,13 +59,17 @@ class AssetRenewalServiceTest {
 
     private final AssetRenewalService service =
             new AssetRenewalService(assetRenewalRepository, certificateRepository, applicationAssetRepository,
-                    certificateService, certificateParsingService, csrService, auditService);
+                    userRepository, certificateService, certificateParsingService, csrService, auditService);
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
 
     @Test
     void requestRenewalCreatesOneInRequestedStatus() {
-        when(certificateRepository.existsById(10L)).thenReturn(true);
         when(certificateRepository.findById(10L))
-                .thenReturn(Optional.of(com.cslm.domain.Certificate.builder().id(10L).name("api-prod").build()));
+                .thenReturn(Optional.of(Certificate.builder().id(10L).name("api-prod").build()));
         when(assetRenewalRepository.existsByAssetTypeAndAssetIdAndStatusIn(eq(AssetCategory.CERTIFICATE), eq(10L), any()))
                 .thenReturn(false);
         when(assetRenewalRepository.save(any())).thenAnswer(inv -> {
@@ -73,7 +89,7 @@ class AssetRenewalServiceTest {
 
     @Test
     void requestRenewalRejectsWhenCertificateDoesNotExist() {
-        when(certificateRepository.existsById(404L)).thenReturn(false);
+        when(certificateRepository.findById(404L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.requestRenewal(404L, null))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -82,7 +98,7 @@ class AssetRenewalServiceTest {
 
     @Test
     void requestRenewalRejectsWhenAnOpenRenewalAlreadyExists() {
-        when(certificateRepository.existsById(10L)).thenReturn(true);
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(teamlessCert(10L)));
         when(assetRenewalRepository.existsByAssetTypeAndAssetIdAndStatusIn(eq(AssetCategory.CERTIFICATE), eq(10L), any()))
                 .thenReturn(true);
 
@@ -90,6 +106,57 @@ class AssetRenewalServiceTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("already has an open renewal");
         verify(assetRenewalRepository, never()).save(any());
+    }
+
+    @Test
+    void requestRenewalRejectsForANonAdminWhenTheCertificateBelongsToAnotherTeam() {
+        Team otherTeam = Team.builder().id(99L).name("Other Team").build();
+        when(certificateRepository.findById(10L))
+                .thenReturn(Optional.of(Certificate.builder().id(10L).name("api-prod").team(otherTeam).build()));
+        actAs("jdoe", "OPERATOR", null);
+
+        assertThatThrownBy(() -> service.requestRenewal(10L, null))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("otro equipo responsable");
+        verify(assetRenewalRepository, never()).save(any());
+    }
+
+    @Test
+    void requestRenewalAllowsANonAdminWhenTheCertificateBelongsToTheirOwnTeam() {
+        Team myTeam = Team.builder().id(5L).name("My Team").build();
+        when(certificateRepository.findById(10L))
+                .thenReturn(Optional.of(Certificate.builder().id(10L).name("api-prod").team(myTeam).build()));
+        when(assetRenewalRepository.existsByAssetTypeAndAssetIdAndStatusIn(eq(AssetCategory.CERTIFICATE), eq(10L), any()))
+                .thenReturn(false);
+        when(assetRenewalRepository.save(any())).thenAnswer(inv -> {
+            AssetRenewal r = inv.getArgument(0);
+            r.setId(1L);
+            return r;
+        });
+        actAs("jdoe", "OPERATOR", myTeam);
+
+        AssetRenewalResponse response = service.requestRenewal(10L, null);
+
+        assertThat(response.status()).isEqualTo(RenewalStatus.REQUESTED);
+    }
+
+    @Test
+    void requestRenewalAllowsAnAdminRegardlessOfTeam() {
+        Team otherTeam = Team.builder().id(99L).name("Other Team").build();
+        when(certificateRepository.findById(10L))
+                .thenReturn(Optional.of(Certificate.builder().id(10L).name("api-prod").team(otherTeam).build()));
+        when(assetRenewalRepository.existsByAssetTypeAndAssetIdAndStatusIn(eq(AssetCategory.CERTIFICATE), eq(10L), any()))
+                .thenReturn(false);
+        when(assetRenewalRepository.save(any())).thenAnswer(inv -> {
+            AssetRenewal r = inv.getArgument(0);
+            r.setId(1L);
+            return r;
+        });
+        actAs("admin", "ADMIN", null);
+
+        AssetRenewalResponse response = service.requestRenewal(10L, null);
+
+        assertThat(response.status()).isEqualTo(RenewalStatus.REQUESTED);
     }
 
     @Test
@@ -109,6 +176,7 @@ class AssetRenewalServiceTest {
     void changeStatusNeverAcceptsCompletedDirectly() {
         AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.IN_PROGRESS);
         when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(teamlessCert(10L)));
 
         assertThatThrownBy(() -> service.changeStatus(1L, RenewalStatus.COMPLETED, null))
                 .isInstanceOf(BadRequestException.class)
@@ -121,7 +189,7 @@ class AssetRenewalServiceTest {
         AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.REQUESTED);
         when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
         when(assetRenewalRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(certificateRepository.findById(10L)).thenReturn(Optional.empty());
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(teamlessCert(10L)));
 
         AssetRenewalResponse response = service.changeStatus(1L, RenewalStatus.IN_PROGRESS, "working on it");
 
@@ -131,9 +199,24 @@ class AssetRenewalServiceTest {
     }
 
     @Test
+    void changeStatusRejectsForANonAdminWhenTheCertificateBelongsToAnotherTeam() {
+        AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.REQUESTED);
+        when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        Team otherTeam = Team.builder().id(99L).name("Other Team").build();
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(
+                Certificate.builder().id(10L).team(otherTeam).build()));
+        actAs("jdoe", "OPERATOR", null);
+
+        assertThatThrownBy(() -> service.changeStatus(1L, RenewalStatus.IN_PROGRESS, null))
+                .isInstanceOf(ForbiddenException.class);
+        verify(assetRenewalRepository, never()).save(any());
+    }
+
+    @Test
     void completeRejectsWhenNotInACompletableStatus() {
         AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.REQUESTED);
         when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(teamlessCert(10L)));
 
         assertThatThrownBy(() -> service.complete(1L, 99L))
                 .isInstanceOf(BadRequestException.class)
@@ -145,6 +228,7 @@ class AssetRenewalServiceTest {
     void completeRejectsReplacingACertificateWithItself() {
         AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.IN_PROGRESS);
         when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(teamlessCert(10L)));
 
         assertThatThrownBy(() -> service.complete(1L, renewal.getAssetId()))
                 .isInstanceOf(BadRequestException.class)
@@ -155,6 +239,7 @@ class AssetRenewalServiceTest {
     void completeRejectsWhenTheReplacementCertificateDoesNotExist() {
         AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.IN_PROGRESS);
         when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(teamlessCert(10L)));
         when(certificateRepository.existsById(99L)).thenReturn(false);
 
         assertThatThrownBy(() -> service.complete(1L, 99L))
@@ -166,9 +251,9 @@ class AssetRenewalServiceTest {
     void completeLinksTheNewCertificateAndMarksTheOldOneReplaced() {
         AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.IN_PROGRESS);
         when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        when(certificateRepository.findById(any())).thenReturn(Optional.of(teamlessCert(10L)));
         when(certificateRepository.existsById(99L)).thenReturn(true);
         when(assetRenewalRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(certificateRepository.findById(any())).thenReturn(Optional.empty());
 
         AssetRenewalResponse response = service.complete(1L, 99L);
 
@@ -182,11 +267,25 @@ class AssetRenewalServiceTest {
     }
 
     @Test
+    void completeRejectsForANonAdminWhenTheCertificateBelongsToAnotherTeam() {
+        AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.IN_PROGRESS);
+        when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        Team otherTeam = Team.builder().id(99L).name("Other Team").build();
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(
+                Certificate.builder().id(10L).team(otherTeam).build()));
+        actAs("jdoe", "OPERATOR", null);
+
+        assertThatThrownBy(() -> service.complete(1L, 50L))
+                .isInstanceOf(ForbiddenException.class);
+        verify(certificateService, never()).markReplaced(any());
+    }
+
+    @Test
     void attachCsrValidatesAndStoresTheCsrAndBumpsRequestedToInProgress() {
         AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.REQUESTED);
         when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
         when(assetRenewalRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(certificateRepository.findById(any())).thenReturn(Optional.empty());
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(teamlessCert(10L)));
 
         AssetRenewalResponse response = service.attachCsr(1L, "-----BEGIN CERTIFICATE REQUEST-----");
 
@@ -200,6 +299,7 @@ class AssetRenewalServiceTest {
     void attachCsrRejectsWhenTheRenewalIsAlreadyClosed() {
         AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.COMPLETED);
         when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(teamlessCert(10L)));
 
         assertThatThrownBy(() -> service.attachCsr(1L, "csr"))
                 .isInstanceOf(BadRequestException.class)
@@ -208,9 +308,24 @@ class AssetRenewalServiceTest {
     }
 
     @Test
+    void attachCsrRejectsForANonAdminWhenTheCertificateBelongsToAnotherTeam() {
+        AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.REQUESTED);
+        when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        Team otherTeam = Team.builder().id(99L).name("Other Team").build();
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(
+                Certificate.builder().id(10L).team(otherTeam).build()));
+        actAs("jdoe", "OPERATOR", null);
+
+        assertThatThrownBy(() -> service.attachCsr(1L, "csr"))
+                .isInstanceOf(ForbiddenException.class);
+        verify(assetRenewalRepository, never()).save(any());
+    }
+
+    @Test
     void completeWithSignedCertificateRejectsWhenNoCsrWasGeneratedYet() {
         AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.IN_PROGRESS);
         when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(teamlessCert(10L)));
         MultipartFile file = new MockMultipartFile("file", "cert.pem", "application/x-pem-file", new byte[0]);
 
         assertThatThrownBy(() -> service.completeWithSignedCertificate(1L, file))
@@ -224,6 +339,7 @@ class AssetRenewalServiceTest {
         AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.IN_PROGRESS);
         renewal.setCsrPem("-----BEGIN CERTIFICATE REQUEST-----");
         when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(teamlessCert(10L)));
         X509Certificate parsedCert = mock(X509Certificate.class);
         PublicKey publicKey = mock(PublicKey.class);
         when(parsedCert.getPublicKey()).thenReturn(publicKey);
@@ -238,13 +354,29 @@ class AssetRenewalServiceTest {
     }
 
     @Test
+    void completeWithSignedCertificateRejectsForANonAdminWhenTheCertificateBelongsToAnotherTeam() {
+        AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.IN_PROGRESS);
+        renewal.setCsrPem("-----BEGIN CERTIFICATE REQUEST-----");
+        when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        Team otherTeam = Team.builder().id(99L).name("Other Team").build();
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(
+                Certificate.builder().id(10L).team(otherTeam).build()));
+        actAs("jdoe", "OPERATOR", null);
+        MultipartFile file = new MockMultipartFile("file", "cert.pem", "application/x-pem-file", new byte[0]);
+
+        assertThatThrownBy(() -> service.completeWithSignedCertificate(1L, file))
+                .isInstanceOf(ForbiddenException.class);
+        verify(certificateService, never()).create(any());
+    }
+
+    @Test
     void completeWithSignedCertificateCreatesTheReplacementAndCompletesTheRenewal() {
         AssetRenewal renewal = sampleRenewal(1L, RenewalStatus.IN_PROGRESS);
         renewal.setCsrPem("-----BEGIN CERTIFICATE REQUEST-----");
         when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
 
         Environment env = Environment.builder().id(5L).build();
-        com.cslm.domain.Certificate oldCert = com.cslm.domain.Certificate.builder()
+        Certificate oldCert = Certificate.builder()
                 .id(10L).name("api-prod").environment(env).build();
         when(certificateRepository.findById(10L)).thenReturn(Optional.of(oldCert));
         when(applicationAssetRepository.findByAssetTypeAndAssetId(any(), eq(10L))).thenReturn(List.of());
@@ -321,7 +453,7 @@ class AssetRenewalServiceTest {
         AssetRenewal renewal = sampleRenewal(1L, from);
         when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
         when(assetRenewalRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(certificateRepository.findById(any())).thenReturn(Optional.empty());
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(teamlessCert(10L)));
 
         AssetRenewalResponse response = service.changeStatus(1L, to, null);
 
@@ -331,6 +463,7 @@ class AssetRenewalServiceTest {
     private void assertRejectedTransition(RenewalStatus from, RenewalStatus to) {
         AssetRenewal renewal = sampleRenewal(1L, from);
         when(assetRenewalRepository.findById(1L)).thenReturn(Optional.of(renewal));
+        when(certificateRepository.findById(10L)).thenReturn(Optional.of(teamlessCert(10L)));
 
         assertThatThrownBy(() -> service.changeStatus(1L, to, null))
                 .as("%s -> %s should be rejected", from, to)
@@ -346,5 +479,19 @@ class AssetRenewalServiceTest {
                 .requestedBy("jsmith")
                 .requestedAt(LocalDateTime.now())
                 .build();
+    }
+
+    private Certificate teamlessCert(Long id) {
+        return Certificate.builder().id(id).name("api-prod").build();
+    }
+
+    // Puts a non-ADMIN authentication in the SecurityContext (CurrentUser reads straight
+    // from it) and stubs the user lookup assertCanManage() does to resolve their team.
+    private void actAs(String username, String role, Team team) {
+        List<GrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(username, null, authorities));
+        when(userRepository.findByUsername(username)).thenReturn(Optional.of(
+                User.builder().username(username).team(team).build()));
     }
 }

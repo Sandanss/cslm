@@ -60,6 +60,11 @@ export default function CertificateDetailPage() {
 
   if (!cert) return <Typography>Cargando...</Typography>;
 
+  // Mirrors the backend: an operator can't request/progress a renewal for a certificate
+  // outside their team either, since completing one eventually changes the certificate's
+  // own status - that's the same boundary as editing it directly.
+  const canManageCert = canWrite && canModifyAsset(isAdmin, myTeam?.id, cert.teamId);
+
   return (
     <Box>
       <Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/certificates')} sx={{ mb: 2 }}>
@@ -92,7 +97,7 @@ export default function CertificateDetailPage() {
             <Button variant="outlined" startIcon={<AccountTreeIcon />} component={RouterLink} to={`/graph/certificate/${cert.id}`}>
               Ver dependencias
             </Button>
-            {canWrite && canModifyAsset(isAdmin, myTeam?.id, cert.teamId) && (
+            {canManageCert && (
               <Button variant="contained" startIcon={<EditIcon />} onClick={() => setEditOpen(true)}>
                 Editar
               </Button>
@@ -156,7 +161,7 @@ export default function CertificateDetailPage() {
         </Grid>
       </Paper>
 
-      <RenewalSection certificate={cert} canWrite={canWrite} onChanged={load} />
+      <RenewalSection certificate={cert} canWrite={canManageCert} onChanged={load} />
 
       {(cert.issuerCertificate || cert.issuedCertificates.length > 0) && (
         <Paper variant="outlined" sx={{ p: 3, mb: 3 }}>
