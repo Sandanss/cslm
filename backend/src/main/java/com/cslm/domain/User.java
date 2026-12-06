@@ -42,6 +42,14 @@ public class User {
     @Builder.Default
     private String authProvider = "LOCAL";
 
+    // Bumped whenever roles or the password change (see UserService) so that JWTs issued
+    // before the change - which still carry the old roles/claims - stop being accepted
+    // (JwtAuthFilter compares this against the "tv" claim) instead of staying valid until
+    // they naturally expire.
+    @Column(name = "token_version", nullable = false)
+    @Builder.Default
+    private Integer tokenVersion = 0;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "user_roles",
             joinColumns = @JoinColumn(name = "user_id"),

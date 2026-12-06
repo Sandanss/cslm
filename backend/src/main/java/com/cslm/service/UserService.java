@@ -67,12 +67,22 @@ public class UserService {
         if (request.active() != null) user.setActive(request.active());
         if (request.password() != null && !request.password().isBlank()) {
             user.setPasswordHash(passwordEncoder.encode(request.password()));
+            // Invalidates any JWT issued before this change (see JwtAuthFilter) instead of
+            // leaving the old password's session usable until the token naturally expires.
+            bumpTokenVersion(user);
         }
         if (request.roles() != null) {
             user.setRoles(resolveRoles(request.roles()));
+            // The roles a token carries are baked in at login time, so a role change needs
+            // the same revocation: force a fresh login to pick up the new roles.
+            bumpTokenVersion(user);
         }
         user.setTeam(resolveTeam(request.teamId()));
         return toResponse(userRepository.save(user));
+    }
+
+    private void bumpTokenVersion(User user) {
+        user.setTokenVersion(user.getTokenVersion() + 1);
     }
 
     public void delete(Long id) {

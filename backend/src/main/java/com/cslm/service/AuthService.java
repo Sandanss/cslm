@@ -36,7 +36,7 @@ public class AuthService {
                 .orElseThrow(() -> new BadCredentialsException("Invalid username or password"));
 
         List<String> roles = user.getRoles().stream().map(Role::getName).collect(Collectors.toList());
-        String token = jwtUtil.generateToken(user.getUsername(), roles);
+        String token = jwtUtil.generateToken(user.getUsername(), roles, user.getTokenVersion());
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(jwtProperties.getExpirationMinutes());
 
         return new LoginResponse(token, user.getUsername(), roles, expiresAt);

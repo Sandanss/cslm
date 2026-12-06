@@ -49,10 +49,11 @@ class AuthServiceTest {
                 .email("jsmith@cslm.example.com")
                 .active(true)
                 .roles(Set.of(adminRole))
+                .tokenVersion(0)
                 .build();
 
         when(userRepository.findByUsername("jsmith")).thenReturn(Optional.of(user));
-        when(jwtUtil.generateToken("jsmith", List.of("ADMIN"))).thenReturn("signed-jwt-token");
+        when(jwtUtil.generateToken("jsmith", List.of("ADMIN"), 0)).thenReturn("signed-jwt-token");
 
         LoginResponse response = authService.login(new LoginRequest("jsmith", "Secret123!"));
 

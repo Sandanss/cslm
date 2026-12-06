@@ -56,7 +56,7 @@ public class GoogleOAuth2LoginSuccessHandler implements AuthenticationSuccessHan
         User user = userRepository.findByEmail(email).orElseGet(() -> provisionUser(email, name));
 
         List<String> roles = user.getRoles().stream().map(Role::getName).toList();
-        String token = jwtUtil.generateToken(user.getUsername(), roles);
+        String token = jwtUtil.generateToken(user.getUsername(), roles, user.getTokenVersion());
         log.info("Google SSO login for {} ({} role(s))", user.getUsername(), roles.size());
 
         String redirectUrl = UriComponentsBuilder.fromUriString(frontendBaseUrl + "/oauth2/callback")

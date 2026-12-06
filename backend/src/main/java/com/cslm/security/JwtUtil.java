@@ -30,12 +30,13 @@ public class JwtUtil {
         return key;
     }
 
-    public String generateToken(String username, List<String> roles) {
+    public String generateToken(String username, List<String> roles, int tokenVersion) {
         Instant now = Instant.now();
         Instant expiry = now.plusSeconds(properties.getExpirationMinutes() * 60);
         return Jwts.builder()
                 .subject(username)
                 .claim("roles", roles)
+                .claim("tv", tokenVersion)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiry))
                 .signWith(getKey())
@@ -66,5 +67,10 @@ public class JwtUtil {
     @SuppressWarnings("unchecked")
     public List<String> getRoles(String token) {
         return (List<String>) parseClaims(token).get("roles");
+    }
+
+    public int getTokenVersion(String token) {
+        Integer tv = parseClaims(token).get("tv", Integer.class);
+        return tv == null ? 0 : tv;
     }
 }

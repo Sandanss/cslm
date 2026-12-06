@@ -126,4 +126,48 @@ class UserServiceTest {
         assertThat(response.roles()).containsExactly("VIEWER");
         verify(roleRepository, never()).findByName(any());
     }
+
+    @Test
+    void updateBumpsTokenVersionWhenRolesChangeSoOldTokensStopWorking() {
+        User existing = User.builder().id(1L).username("jdoe").email("jdoe@cslm.example.com")
+                .passwordHash("hashed").roles(Set.of(viewerRole)).tokenVersion(5).build();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(roleRepository.findByName("OPERATOR")).thenReturn(Optional.of(operatorRole));
+        when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateUserRequest request = new UpdateUserRequest(null, null, null, null, List.of("OPERATOR"), null);
+
+        service.update(1L, request);
+
+        assertThat(existing.getTokenVersion()).isEqualTo(6);
+    }
+
+    @Test
+    void updateBumpsTokenVersionWhenPasswordChangesSoOldTokensStopWorking() {
+        User existing = User.builder().id(1L).username("jdoe").email("jdoe@cslm.example.com")
+                .passwordHash("hashed").roles(Set.of(viewerRole)).tokenVersion(0).build();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(passwordEncoder.encode("NewSecret123!")).thenReturn("new-hash");
+        when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateUserRequest request = new UpdateUserRequest(null, null, null, "NewSecret123!", null, null);
+
+        service.update(1L, request);
+
+        assertThat(existing.getTokenVersion()).isEqualTo(1);
+    }
+
+    @Test
+    void updateLeavesTokenVersionUntouchedWhenOnlyProfileFieldsChange() {
+        User existing = User.builder().id(1L).username("jdoe").email("jdoe@cslm.example.com")
+                .passwordHash("hashed").roles(Set.of(viewerRole)).tokenVersion(3).build();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateUserRequest request = new UpdateUserRequest(null, "New Name", null, null, null, null);
+
+        service.update(1L, request);
+
+        assertThat(existing.getTokenVersion()).isEqualTo(3);
+    }
 }

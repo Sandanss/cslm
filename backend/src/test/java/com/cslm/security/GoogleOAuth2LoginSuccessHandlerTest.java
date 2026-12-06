@@ -58,7 +58,7 @@ class GoogleOAuth2LoginSuccessHandlerTest {
             u.setId(42L);
             return u;
         });
-        when(jwtUtil.generateToken("new.user@example.com", List.of())).thenReturn("signed-jwt");
+        when(jwtUtil.generateToken("new.user@example.com", List.of(), 0)).thenReturn("signed-jwt");
 
         handler.onAuthenticationSuccess(request, response, authentication);
 
@@ -88,7 +88,7 @@ class GoogleOAuth2LoginSuccessHandlerTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         when(userRepository.findByEmail("admin@cslm.example.com")).thenReturn(Optional.of(existing));
-        when(jwtUtil.generateToken("admin", List.of("ADMIN"))).thenReturn("signed-jwt-admin");
+        when(jwtUtil.generateToken("admin", List.of("ADMIN"), 0)).thenReturn("signed-jwt-admin");
 
         handler.onAuthenticationSuccess(request, response, authentication);
 
