@@ -65,6 +65,7 @@ public class CertificateBulkImportService {
 
         Map<String, CertRow> certByName = indexByName(certRows);
         validateIssuerReferences(certRows, certByName, errors);
+        validateNotAlreadyRegistered(certRows, errors);
 
         Sheet linkSheet = workbook.getSheet(LINKS_SHEET);
         List<LinkRow> linkRows = linkSheet == null ? List.of() : parseLinks(linkSheet, certByName, errors);
@@ -104,6 +105,7 @@ public class CertificateBulkImportService {
 
         List<CertRow> rows = new ArrayList<>();
         Set<String> seenNames = new HashSet<>();
+        Map<String, Integer> seenSerialIssuer = new HashMap<>();
         for (int r = 1; r <= sheet.getLastRowNum(); r++) {
             Row row = sheet.getRow(r);
             int excelRow = r + 1;
@@ -117,12 +119,31 @@ public class CertificateBulkImportService {
                             "El nombre '" + certRow.nombre() + "' está repetido en esta hoja."));
                     continue;
                 }
+                String serialIssuerKey = serialIssuerKey(certRow.serialNumber(), certRow.issuer());
+                if (serialIssuerKey != null) {
+                    Integer firstRow = seenSerialIssuer.putIfAbsent(serialIssuerKey, excelRow);
+                    if (firstRow != null) {
+                        errors.add(new BulkImportError(CERTIFICATES_SHEET, excelRow,
+                                "Tiene el mismo serial_number + issuer que la fila " + firstRow +
+                                        " de esta hoja: es el mismo certificado."));
+                        continue;
+                    }
+                }
                 rows.add(certRow);
             } catch (RowValidationException e) {
                 errors.add(new BulkImportError(CERTIFICATES_SHEET, excelRow, e.getMessage()));
             }
         }
         return rows;
+    }
+
+    // Null when serialNumber or issuer is blank - a certificate missing either can't be
+    // compared for duplication (see CertificateService.assertNotDuplicate, same rule).
+    private String serialIssuerKey(String serialNumber, String issuer) {
+        if (serialNumber == null || issuer == null) {
+            return null;
+        }
+        return serialNumber.toLowerCase(Locale.ROOT) + "||" + issuer.toLowerCase(Locale.ROOT);
     }
 
     private CertRow parseCertRow(Row row, Map<String, Integer> h, int excelRow) {
@@ -166,6 +187,22 @@ public class CertificateBulkImportService {
             if (row.issuerCertificateName() != null && !byName.containsKey(row.issuerCertificateName().toLowerCase(Locale.ROOT))) {
                 errors.add(new BulkImportError(CERTIFICATES_SHEET, row.excelRow(),
                         "certificado_emisor '" + row.issuerCertificateName() + "' no existe como 'nombre' en esta misma hoja."));
+            }
+        }
+    }
+
+    // Duplicates WITHIN this file are already caught while parsing (see serialIssuerKey); this
+    // catches a row that duplicates a certificate ALREADY in CSLM - same rule as
+    // CertificateService.assertNotDuplicate() and the uq_certificates_serial_issuer constraint.
+    private void validateNotAlreadyRegistered(List<CertRow> rows, List<BulkImportError> errors) {
+        for (CertRow row : rows) {
+            if (row.serialNumber() == null || row.issuer() == null) {
+                continue;
+            }
+            if (!certificateRepository.findBySerialNumberIgnoreCaseAndIssuerIgnoreCase(row.serialNumber(), row.issuer()).isEmpty()) {
+                errors.add(new BulkImportError(CERTIFICATES_SHEET, row.excelRow(),
+                        "Ya existe en CSLM un certificado con el mismo serial_number ('" + row.serialNumber() +
+                                "') e issuer ('" + row.issuer() + "')."));
             }
         }
     }

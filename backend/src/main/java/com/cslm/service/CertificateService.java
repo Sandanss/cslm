@@ -134,6 +134,7 @@ public class CertificateService {
         cert.setCommonName(request.commonName());
         cert.setSubject(request.subject());
         cert.setIssuer(request.issuer());
+        assertNotDuplicate(cert.getId(), request.serialNumber(), request.issuer());
         cert.setSerialNumber(request.serialNumber());
         cert.setAlgorithm(request.algorithm());
         cert.setKeySize(request.keySize());
@@ -156,6 +157,24 @@ public class CertificateService {
             cert.setStatus(request.status());
         } else if (cert.getStatus() == null) {
             cert.setStatus("ACTIVE");
+        }
+    }
+
+    // Two certificates are the same physical certificate when they share both serial_number
+    // and issuer - that pair is unique to one CA-issued certificate. Mirrored by the DB
+    // constraint uq_certificates_serial_issuer (defense-in-depth) and by
+    // CertificateBulkImportService for the bulk-import path; checked here too for a
+    // friendlier error than a raw constraint-violation exception.
+    private void assertNotDuplicate(Long currentId, String serialNumber, String issuer) {
+        if (serialNumber == null || serialNumber.isBlank() || issuer == null || issuer.isBlank()) {
+            return; // can't tell without both
+        }
+        boolean duplicate = certificateRepository
+                .findBySerialNumberIgnoreCaseAndIssuerIgnoreCase(serialNumber, issuer).stream()
+                .anyMatch(c -> currentId == null || !c.getId().equals(currentId));
+        if (duplicate) {
+            throw new BadRequestException("Ya existe un certificado registrado con el mismo serial_number ('" +
+                    serialNumber + "') e issuer ('" + issuer + "').");
         }
     }
 

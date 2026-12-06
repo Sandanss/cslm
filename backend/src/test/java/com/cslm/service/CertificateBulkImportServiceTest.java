@@ -176,6 +176,42 @@ class CertificateBulkImportServiceTest {
     }
 
     @Test
+    void rejectsTwoRowsInTheSameFileSharingSerialNumberAndIssuer() throws IOException {
+        when(environmentRepository.findByCodeIgnoreCase("PRODUCCION")).thenReturn(Optional.of(production));
+
+        // Different name, different case on issuer, but same serial_number + issuer -
+        // it's the same physical certificate.
+        MockMultipartFile file = buildWorkbook(
+                List.of(
+                        certRow("cert-a", "PRODUCCION", "2027-01-01", "ACTIVE", null, "DigiCert Global CA", "SN-123"),
+                        certRow("cert-b", "PRODUCCION", "2027-06-01", "ACTIVE", null, "digicert global ca", "sn-123")),
+                List.of());
+
+        BulkImportResult result = service.importWorkbook(file);
+
+        assertThat(result.success()).isFalse();
+        assertThat(result.errors()).anyMatch(e -> e.rowNumber() == 3 && e.message().contains("fila 2"));
+        verify(certificateRepository, never()).save(any());
+    }
+
+    @Test
+    void rejectsARowThatDuplicatesACertificateAlreadyInCslm() throws IOException {
+        when(environmentRepository.findByCodeIgnoreCase("PRODUCCION")).thenReturn(Optional.of(production));
+        when(certificateRepository.findBySerialNumberIgnoreCaseAndIssuerIgnoreCase("SN-999", "Existing CA"))
+                .thenReturn(List.of(Certificate.builder().id(42L).name("already-here").build()));
+
+        MockMultipartFile file = buildWorkbook(
+                List.of(certRow("new-cert", "PRODUCCION", "2027-01-01", "ACTIVE", null, "Existing CA", "SN-999")),
+                List.of());
+
+        BulkImportResult result = service.importWorkbook(file);
+
+        assertThat(result.success()).isFalse();
+        assertThat(result.errors()).anyMatch(e -> e.message().contains("Ya existe en CSLM"));
+        verify(certificateRepository, never()).save(any());
+    }
+
+    @Test
     void rejectsAFileMissingTheCertificatesSheetEntirely() throws IOException {
         try (XSSFWorkbook workbook = new XSSFWorkbook()) {
             workbook.createSheet("OtraHoja");
@@ -270,7 +306,12 @@ class CertificateBulkImportServiceTest {
     private record TemplateRow(String[] values) {}
 
     private TemplateRow certRow(String nombre, String ambiente, String fechaVencimiento, String estado, String certificadoEmisor) {
-        return new TemplateRow(new String[]{nombre, "", "", "", "", "", certificadoEmisor, "", "", "", "",
+        return certRow(nombre, ambiente, fechaVencimiento, estado, certificadoEmisor, null, null);
+    }
+
+    private TemplateRow certRow(String nombre, String ambiente, String fechaVencimiento, String estado,
+                                 String certificadoEmisor, String issuer, String serialNumber) {
+        return new TemplateRow(new String[]{nombre, "", "", "", "", issuer, certificadoEmisor, serialNumber, "", "", "",
                 fechaVencimiento, ambiente, "", estado, "", ""});
     }
 

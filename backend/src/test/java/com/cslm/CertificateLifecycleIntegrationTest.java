@@ -181,6 +181,34 @@ class CertificateLifecycleIntegrationTest {
     }
 
     @Test
+    void creatingACertificateWithTheSameSerialNumberAndIssuerAsAnExistingOneIsRejected() {
+        Map<String, Object> envPayload = Map.of("name", "Dup Serial Env", "code", "DUP-SERIAL-ENV-" + System.nanoTime());
+        Long environmentId = ((Number) postJson("/api/environments", envPayload).getBody().get("id")).longValue();
+
+        Map<String, Object> firstPayload = Map.of(
+                "name", "original-cert",
+                "serialNumber", "AA:BB:CC:11",
+                "issuer", "Example Issuing CA",
+                "expirationDate", LocalDate.now().plusDays(90).toString(),
+                "environmentId", environmentId);
+        ResponseEntity<Map> firstResponse = postJson("/api/certificates", firstPayload);
+        assertThat(firstResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        // Same serial_number + issuer (different case, different name) - it's the same
+        // physical certificate, so this must be rejected rather than creating a duplicate.
+        Map<String, Object> duplicatePayload = Map.of(
+                "name", "duplicate-cert",
+                "serialNumber", "aa:bb:cc:11",
+                "issuer", "example issuing ca",
+                "expirationDate", LocalDate.now().plusDays(120).toString(),
+                "environmentId", environmentId);
+        ResponseEntity<Map> duplicateResponse = postJson("/api/certificates", duplicatePayload);
+
+        assertThat(duplicateResponse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((String) duplicateResponse.getBody().get("error")).contains("serial_number").contains("issuer");
+    }
+
+    @Test
     void deletingCertificateIsLogicalNotPhysical() {
         Map<String, Object> envPayload = Map.of("name", "Delete Env", "code", "DEL-ENV-" + System.nanoTime());
         Long environmentId = ((Number) postJson("/api/environments", envPayload).getBody().get("id")).longValue();

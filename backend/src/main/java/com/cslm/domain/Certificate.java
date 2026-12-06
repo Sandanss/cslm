@@ -9,7 +9,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "certificates")
+// Mirrors V10__prevent_duplicate_certificates.sql so H2 (tests, ddl-auto=create-drop) enforces
+// the same rule as MySQL (Flyway): two certificates can't share both serial_number and issuer.
+// `deleted` is part of the key so a soft-deleted certificate never blocks re-registering the
+// same one; either serial_number or issuer being NULL never counts as a duplicate (standard
+// SQL UNIQUE semantics - NULL is never equal to NULL).
+@Table(name = "certificates", uniqueConstraints = @UniqueConstraint(
+        name = "uq_certificates_serial_issuer", columnNames = {"serial_number", "issuer", "deleted"}))
 @Getter
 @Setter
 @NoArgsConstructor

@@ -70,4 +70,10 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
 
     // Certificates issued by this one (e.g. leaf certificates signed by an intermediate CA).
     List<Certificate> findByIssuerCertificateId(Long issuerCertificateId);
+
+    // Two certificates are the same physical certificate when both of these match (see
+    // uq_certificates_serial_issuer and CertificateService.assertNotDuplicate()). Case-insensitive
+    // because `issuer` is free text someone typed/pasted - "DigiCert Global CA" and
+    // "digicert global ca" are the same issuer.
+    List<Certificate> findBySerialNumberIgnoreCaseAndIssuerIgnoreCase(String serialNumber, String issuer);
 }
