@@ -57,7 +57,7 @@ services:
       SMTP_STARTTLS: "false"
       SMTP_FROM: ${SMTP_FROM:-cslm-noreply@example.com}
       JWT_SECRET: ${JWT_SECRET:-change-this-super-secret-key-for-cslm-please-override-in-prod-0123456789}
-      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-480}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-30}
       NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
       NOTIFICATIONS_CRON: ${NOTIFICATIONS_CRON:-0 0 7 * * *}
       # Google SSO (optional, off by default): set SSO_GOOGLE_ENABLED=true plus a real

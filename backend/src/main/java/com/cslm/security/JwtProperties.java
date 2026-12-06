@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "cslm.jwt")
 public class JwtProperties {
     private String secret;
-    private long expirationMinutes = 480;
+    private long expirationMinutes = 30;
 
     public String getSecret() {
         return secret;

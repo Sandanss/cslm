@@ -50,7 +50,7 @@ cslm:
     from: ${SMTP_FROM:cslm-noreply@example.com}
   jwt:
     secret: ${JWT_SECRET:change-this-super-secret-key-for-cslm-please-override-in-prod-0123456789}
-    expiration-minutes: ${JWT_EXPIRATION_MINUTES:480}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:30}
   notifications:
     enabled: ${NOTIFICATIONS_ENABLED:true}
     cron: ${NOTIFICATIONS_CRON:0 0 7 * * *}
