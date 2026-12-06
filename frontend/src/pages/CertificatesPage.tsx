@@ -25,6 +25,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
+import FileUploadIcon from '@mui/icons-material/FileUpload';
 import {
   deleteCertificate,
   exportCertificatesCsv,
@@ -36,6 +37,7 @@ import {
 import type { AssetType, Certificate, Environment, Team } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import CertificateFormDialog from '../components/CertificateFormDialog';
+import CertificateImportDialog from '../components/CertificateImportDialog';
 import { useAuth } from '../contexts/AuthContext';
 import { canModifyAsset, useTeamScope } from '../hooks/useTeamScope';
 import { statusLabel } from '../i18n';
@@ -62,6 +64,7 @@ export default function CertificatesPage() {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Certificate | null>(null);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
 
   useEffect(() => {
     listEnvironments().then(setEnvironments);
@@ -127,6 +130,11 @@ export default function CertificatesPage() {
           {canDelete && (
             <Button variant="outlined" startIcon={<FileDownloadIcon />} onClick={handleExport}>
               Exportar CSV
+            </Button>
+          )}
+          {isAdmin && (
+            <Button variant="outlined" startIcon={<FileUploadIcon />} onClick={() => setImportDialogOpen(true)}>
+              Importar
             </Button>
           )}
           {canWrite && (
@@ -327,6 +335,14 @@ export default function CertificatesPage() {
         certificateTypes={certificateTypes}
         teams={teams}
       />
+
+      {isAdmin && (
+        <CertificateImportDialog
+          open={importDialogOpen}
+          onClose={() => setImportDialogOpen(false)}
+          onImported={load}
+        />
+      )}
     </Box>
   );
 }

@@ -5,6 +5,7 @@ import type {
   AuditLogEntry,
   Application,
   AssetType,
+  BulkImportResult,
   Certificate,
   CertificateParseResult,
   DashboardSummary,
@@ -103,6 +104,16 @@ export async function exportCertificatesCsv(params: Omit<AssetSearchParams, 'pag
   const response = await apiClient.get<Blob>('/certificates/export', { params, responseType: 'blob' });
   downloadBlobResponse(response, 'certificates.csv');
 }
+
+export const importCertificates = (file: File) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return apiClient
+    .post<BulkImportResult>('/certificates/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    .then((r) => r.data);
+};
 
 // ---- Certificate renewals ----
 export const listCertificateRenewals = (certificateId: number) =>

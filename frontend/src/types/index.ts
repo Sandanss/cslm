@@ -67,6 +67,19 @@ export interface CertificateParseResult {
   certificatePem: string | null;
 }
 
+export interface BulkImportError {
+  sheet: string;
+  rowNumber: number;
+  message: string;
+}
+
+export interface BulkImportResult {
+  success: boolean;
+  certificatesCreated: number;
+  applicationLinksCreated: number;
+  errors: BulkImportError[];
+}
+
 export interface Certificate {
   id: number;
   name: string;

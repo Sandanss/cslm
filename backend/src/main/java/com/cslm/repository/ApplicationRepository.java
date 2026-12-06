@@ -12,6 +12,7 @@ import java.util.Optional;
 
 public interface ApplicationRepository extends JpaRepository<Application, Long>, JpaSpecificationExecutor<Application> {
     Optional<Application> findByCode(String code);
+    Optional<Application> findByCodeIgnoreCase(String code);
     boolean existsByCode(String code);
 
     @Query("select a from Application a where lower(a.name) like lower(concat('%', :term, '%')) " +

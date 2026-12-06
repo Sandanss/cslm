@@ -2,6 +2,7 @@ package com.cslm.controller;
 
 import com.cslm.dto.AssetRenewalDtos.AssetRenewalResponse;
 import com.cslm.dto.AssetRenewalDtos.RenewalRequest;
+import com.cslm.dto.BulkImportDtos.BulkImportResult;
 import com.cslm.dto.CertificateDtos.CertificateFileResponse;
 import com.cslm.dto.CertificateDtos.CertificateParseResponse;
 import com.cslm.dto.CertificateDtos.CertificateRequest;
@@ -10,6 +11,7 @@ import com.cslm.dto.CommonDtos.ApplicationSummary;
 import com.cslm.dto.GraphDtos.GraphResponse;
 import com.cslm.export.CsvExporter;
 import com.cslm.service.AssetRenewalService;
+import com.cslm.service.CertificateBulkImportService;
 import com.cslm.service.CertificateParsingService;
 import com.cslm.service.CertificateService;
 import com.cslm.service.GraphService;
@@ -41,6 +43,7 @@ public class CertificateController {
     private final GraphService graphService;
     private final CertificateParsingService certificateParsingService;
     private final AssetRenewalService assetRenewalService;
+    private final CertificateBulkImportService certificateBulkImportService;
 
     @GetMapping
     public Page<CertificateResponse> search(
@@ -129,6 +132,16 @@ public class CertificateController {
     @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
     public CertificateParseResponse parse(@RequestParam("file") MultipartFile file) {
         return certificateParsingService.parse(file);
+    }
+
+    // Bulk-loads certificates (and their application/location links) from the
+    // CSLM_Plantilla_Carga_Certificados.xlsx template - see CertificateBulkImportService.
+    // Either the whole file is imported or nothing is: result.success() is false and
+    // result.errors() lists every problem found when the file fails validation.
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    public BulkImportResult importCertificates(@RequestParam("file") MultipartFile file) {
+        return certificateBulkImportService.importWorkbook(file);
     }
 
     @PutMapping("/{id}")
