@@ -9,6 +9,7 @@ import type { AssetType, Environment, Secret, Team } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import SecretFormDialog from '../components/SecretFormDialog';
 import { useAuth } from '../contexts/AuthContext';
+import { canModifyAsset, useTeamScope } from '../hooks/useTeamScope';
 import { statusLabel } from '../i18n';
 
 function Field({ label, value }: { label: string; value?: string | number | null }) {
@@ -27,6 +28,8 @@ export default function SecretDetailPage() {
   const navigate = useNavigate();
   const { hasRole } = useAuth();
   const canWrite = hasRole('ADMIN', 'OPERATOR');
+  const isAdmin = hasRole('ADMIN');
+  const { myTeam } = useTeamScope();
 
   const [secret, setSecret] = useState<Secret | null>(null);
   const [environments, setEnvironments] = useState<Environment[]>([]);
@@ -74,7 +77,7 @@ export default function SecretDetailPage() {
             <Button variant="outlined" startIcon={<AccountTreeIcon />} component={RouterLink} to={`/graph/secret/${secret.id}`}>
               Ver dependencias
             </Button>
-            {canWrite && (
+            {canWrite && canModifyAsset(isAdmin, myTeam?.id, secret.teamId) && (
               <Button variant="contained" startIcon={<EditIcon />} onClick={() => setEditOpen(true)}>
                 Editar
               </Button>

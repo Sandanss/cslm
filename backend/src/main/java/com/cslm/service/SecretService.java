@@ -6,8 +6,10 @@ import com.cslm.dto.CommonDtos.ApplicationLinkRequest;
 import com.cslm.dto.CommonDtos.ApplicationSummary;
 import com.cslm.dto.SecretDtos.SecretRequest;
 import com.cslm.dto.SecretDtos.SecretResponse;
+import com.cslm.exception.ForbiddenException;
 import com.cslm.exception.ResourceNotFoundException;
 import com.cslm.repository.*;
+import com.cslm.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -28,6 +30,7 @@ public class SecretService {
     private final ApplicationRepository applicationRepository;
     private final ApplicationAssetRepository applicationAssetRepository;
     private final LocationTypeRepository locationTypeRepository;
+    private final UserRepository userRepository;
     private final SemaphoreService semaphoreService;
     private final AuditService auditService;
 
@@ -52,6 +55,7 @@ public class SecretService {
 
     public SecretResponse update(Long id, SecretRequest request) {
         Secret secret = getEntity(id);
+        assertCanModify(secret.getTeam());
         auditService.logFieldChange("Secret", id, "expirationDate", secret.getExpirationDate(), request.expirationDate());
         auditService.logFieldChange("Secret", id, "status", secret.getStatus(), request.status());
         applyRequest(secret, request);
@@ -71,6 +75,21 @@ public class SecretService {
 
     Secret getEntity(Long id) {
         return secretRepository.findById(id).orElseThrow(() -> ResourceNotFoundException.of("Secret", id));
+    }
+
+    // ADMIN can always edit. Anyone else can only edit a secret that belongs to their own
+    // team, or one with no team assigned at all (nobody's, so no conflict). Creating a
+    // secret is unrestricted - a team can still be assigned freely on create() - this only
+    // protects an EXISTING secret from being edited by someone outside its team.
+    private void assertCanModify(Team secretTeam) {
+        if (CurrentUser.hasRole("ADMIN") || secretTeam == null) {
+            return;
+        }
+        Long myTeamId = userRepository.findByUsername(CurrentUser.username())
+                .map(User::getTeam).map(Team::getId).orElse(null);
+        if (!secretTeam.getId().equals(myTeamId)) {
+            throw new ForbiddenException("No puede modificar un secreto de otro equipo responsable.");
+        }
     }
 
     private void applyRequest(Secret secret, SecretRequest request) {

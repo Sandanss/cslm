@@ -23,12 +23,20 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Covers the "default to my team" UX feature: OPERATOR/VIEWER see only their own team's
+ * Covers two related but distinct team-scoping features:
+ *
+ * <p>1. "Default to my team" (UX only): OPERATOR/VIEWER see only their own team's
  * certificates/secrets and dashboard figures unless they explicitly pass teamId=null (the
  * frontend's "ver todos" toggle). This is NOT an access-control boundary - any authenticated
- * user can already pass any teamId (or none) - it only exists to cut down on noise at scale
- * (thousands of certificates across many teams), so there is deliberately no @PreAuthorize
- * restricting which teamId values are accepted.
+ * user can already pass any teamId (or none) for *reading* - it only exists to cut down on
+ * noise at scale, so there is deliberately no @PreAuthorize restricting which teamId values
+ * are accepted for search/dashboard endpoints.
+ *
+ * <p>2. "Can't edit another team's asset" (a real authorization boundary): anyone other than
+ * ADMIN can only update (PUT) a certificate/secret that belongs to their own team, or one
+ * with no team assigned. ADMIN can always edit anything. Creating a new certificate/secret
+ * is deliberately NOT restricted - any team can be assigned on create() - this only protects
+ * an existing asset from being edited by someone outside its team.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class TeamScopedViewsIntegrationTest {
@@ -142,20 +150,110 @@ class TeamScopedViewsIntegrationTest {
                 .allSatisfy(name -> assertThat(name).doesNotContain("scope-dash-cert-b"));
     }
 
-    private void createCertificate(String name, Long teamId) {
-        Map<String, Object> payload = Map.of(
-                "name", name,
+    @Test
+    void operatorCannotEditACertificateOrSecretBelongingToAnotherTeam() {
+        Role operatorRole = roleRepository.findByName("OPERATOR")
+                .orElseGet(() -> roleRepository.save(Role.builder().name("OPERATOR").description("Operator").build()));
+        Team teamA = teamRepository.findById(teamAId).orElseThrow();
+        String operatorToken = ensureUserAndLogin("scope-op-blocked-" + uniqueSuffix, operatorRole, teamA);
+
+        Long certId = createCertificateAndGetId("scope-edit-cert-b-" + uniqueSuffix, teamBId);
+        Long secretId = createSecretAndGetId("scope-edit-secret-b-" + uniqueSuffix, teamBId);
+
+        ResponseEntity<Map> certUpdate = putJson(operatorToken, "/api/certificates/" + certId, Map.of(
+                "name", "renamed-" + uniqueSuffix,
+                "expirationDate", LocalDate.now().plusDays(20).toString(),
+                "environmentId", environmentId));
+        assertThat(certUpdate.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        ResponseEntity<Map> secretUpdate = putJson(operatorToken, "/api/secrets/" + secretId, Map.of(
+                "name", "renamed-" + uniqueSuffix, "environmentId", environmentId));
+        assertThat(secretUpdate.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        // Neither was actually changed.
+        assertThat(getJson(adminToken, "/api/certificates/" + certId).getBody().get("name"))
+                .isEqualTo("scope-edit-cert-b-" + uniqueSuffix);
+    }
+
+    @Test
+    void operatorCanEditACertificateOrSecretBelongingToTheirOwnTeamOrWithNoTeamAtAll() {
+        Role operatorRole = roleRepository.findByName("OPERATOR")
+                .orElseGet(() -> roleRepository.save(Role.builder().name("OPERATOR").description("Operator").build()));
+        Team teamA = teamRepository.findById(teamAId).orElseThrow();
+        String operatorToken = ensureUserAndLogin("scope-op-allowed-" + uniqueSuffix, operatorRole, teamA);
+
+        Long ownTeamCertId = createCertificateAndGetId("scope-edit-cert-a-" + uniqueSuffix, teamAId);
+        Long noTeamCertId = createCertificateAndGetId("scope-edit-cert-none-" + uniqueSuffix, null);
+
+        ResponseEntity<Map> ownTeamUpdate = putJson(operatorToken, "/api/certificates/" + ownTeamCertId, Map.of(
+                "name", "renamed-own-" + uniqueSuffix,
+                "expirationDate", LocalDate.now().plusDays(20).toString(),
+                "environmentId", environmentId));
+        assertThat(ownTeamUpdate.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(ownTeamUpdate.getBody().get("name")).isEqualTo("renamed-own-" + uniqueSuffix);
+
+        ResponseEntity<Map> noTeamUpdate = putJson(operatorToken, "/api/certificates/" + noTeamCertId, Map.of(
+                "name", "renamed-none-" + uniqueSuffix,
+                "expirationDate", LocalDate.now().plusDays(20).toString(),
+                "environmentId", environmentId));
+        assertThat(noTeamUpdate.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void operatorCanCreateACertificateOrSecretAssignedToAnyTeam() {
+        Role operatorRole = roleRepository.findByName("OPERATOR")
+                .orElseGet(() -> roleRepository.save(Role.builder().name("OPERATOR").description("Operator").build()));
+        Team teamA = teamRepository.findById(teamAId).orElseThrow();
+        String operatorToken = ensureUserAndLogin("scope-op-creator-" + uniqueSuffix, operatorRole, teamA);
+
+        ResponseEntity<Map> response = postJson(operatorToken, "/api/certificates", Map.of(
+                "name", "scope-op-created-for-b-" + uniqueSuffix,
                 "expirationDate", LocalDate.now().plusDays(10).toString(),
                 "environmentId", environmentId,
-                "teamId", teamId);
-        ResponseEntity<Map> response = postJson(adminToken, "/api/certificates", payload);
+                "teamId", teamBId));
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     }
 
+    @Test
+    void adminCanEditACertificateOrSecretRegardlessOfTeam() {
+        Long certId = createCertificateAndGetId("scope-admin-edit-cert-" + uniqueSuffix, teamBId);
+
+        ResponseEntity<Map> response = putJson(adminToken, "/api/certificates/" + certId, Map.of(
+                "name", "renamed-by-admin-" + uniqueSuffix,
+                "expirationDate", LocalDate.now().plusDays(20).toString(),
+                "environmentId", environmentId));
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    private void createCertificate(String name, Long teamId) {
+        createCertificateAndGetId(name, teamId);
+    }
+
+    private Long createCertificateAndGetId(String name, Long teamId) {
+        Map<String, Object> payload = new java.util.HashMap<>(Map.of(
+                "name", name,
+                "expirationDate", LocalDate.now().plusDays(10).toString(),
+                "environmentId", environmentId));
+        if (teamId != null) {
+            payload.put("teamId", teamId);
+        }
+        ResponseEntity<Map> response = postJson(adminToken, "/api/certificates", payload);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        return ((Number) response.getBody().get("id")).longValue();
+    }
+
     private void createSecret(String name, Long teamId) {
-        Map<String, Object> payload = Map.of("name", name, "environmentId", environmentId, "teamId", teamId);
+        createSecretAndGetId(name, teamId);
+    }
+
+    private Long createSecretAndGetId(String name, Long teamId) {
+        Map<String, Object> payload = new java.util.HashMap<>(Map.of("name", name, "environmentId", environmentId));
+        if (teamId != null) {
+            payload.put("teamId", teamId);
+        }
         ResponseEntity<Map> response = postJson(adminToken, "/api/secrets", payload);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        return ((Number) response.getBody().get("id")).longValue();
     }
 
     @SuppressWarnings("unchecked")
@@ -192,6 +290,12 @@ class TeamScopedViewsIntegrationTest {
         HttpHeaders headers = authHeaders(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
         return restTemplate.postForEntity(url(path), new HttpEntity<>(payload, headers), Map.class);
+    }
+
+    private ResponseEntity<Map> putJson(String token, String path, Object payload) {
+        HttpHeaders headers = authHeaders(token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return restTemplate.exchange(url(path), HttpMethod.PUT, new HttpEntity<>(payload, headers), Map.class);
     }
 
     private ResponseEntity<Map> getJson(String token, String path) {

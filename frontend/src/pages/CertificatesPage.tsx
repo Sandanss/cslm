@@ -37,13 +37,14 @@ import type { AssetType, Certificate, Environment, Team } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import CertificateFormDialog from '../components/CertificateFormDialog';
 import { useAuth } from '../contexts/AuthContext';
-import { useTeamScope } from '../hooks/useTeamScope';
+import { canModifyAsset, useTeamScope } from '../hooks/useTeamScope';
 import { statusLabel } from '../i18n';
 
 export default function CertificatesPage() {
   const { hasRole } = useAuth();
   const canWrite = hasRole('ADMIN', 'OPERATOR');
   const canDelete = hasRole('ADMIN');
+  const isAdmin = hasRole('ADMIN');
   const { teamId: scopeTeamId, myTeam, showAll, setShowAll, canToggle, ready: scopeReady } = useTeamScope();
 
   const [rows, setRows] = useState<Certificate[]>([]);
@@ -268,7 +269,7 @@ export default function CertificatesPage() {
                         <AccountTreeIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
-                    {canWrite && (
+                    {canWrite && canModifyAsset(isAdmin, myTeam?.id, c.teamId) && (
                       <Tooltip title="Editar">
                         <IconButton
                           size="small"

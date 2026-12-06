@@ -37,13 +37,14 @@ import type { AssetType, Environment, Secret, Team } from '../types';
 import SemaphoreChip from '../components/SemaphoreChip';
 import SecretFormDialog from '../components/SecretFormDialog';
 import { useAuth } from '../contexts/AuthContext';
-import { useTeamScope } from '../hooks/useTeamScope';
+import { canModifyAsset, useTeamScope } from '../hooks/useTeamScope';
 import { statusLabel } from '../i18n';
 
 export default function SecretsPage() {
   const { hasRole } = useAuth();
   const canWrite = hasRole('ADMIN', 'OPERATOR');
   const canDelete = hasRole('ADMIN');
+  const isAdmin = hasRole('ADMIN');
   const { teamId: scopeTeamId, myTeam, showAll, setShowAll, canToggle, ready: scopeReady } = useTeamScope();
 
   const [rows, setRows] = useState<Secret[]>([]);
@@ -246,7 +247,7 @@ export default function SecretsPage() {
                         <AccountTreeIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
-                    {canWrite && (
+                    {canWrite && canModifyAsset(isAdmin, myTeam?.id, s.teamId) && (
                       <Tooltip title="Editar">
                         <IconButton
                           size="small"

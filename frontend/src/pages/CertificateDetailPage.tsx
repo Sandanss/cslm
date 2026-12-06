@@ -18,6 +18,7 @@ import SemaphoreChip from '../components/SemaphoreChip';
 import CertificateFormDialog from '../components/CertificateFormDialog';
 import RenewalSection from '../components/RenewalSection';
 import { useAuth } from '../contexts/AuthContext';
+import { canModifyAsset, useTeamScope } from '../hooks/useTeamScope';
 import { statusLabel } from '../i18n';
 
 function Field({ label, value }: { label: string; value?: string | number | null }) {
@@ -36,6 +37,8 @@ export default function CertificateDetailPage() {
   const navigate = useNavigate();
   const { hasRole } = useAuth();
   const canWrite = hasRole('ADMIN', 'OPERATOR');
+  const isAdmin = hasRole('ADMIN');
+  const { myTeam } = useTeamScope();
 
   const [cert, setCert] = useState<Certificate | null>(null);
   const [environments, setEnvironments] = useState<Environment[]>([]);
@@ -89,7 +92,7 @@ export default function CertificateDetailPage() {
             <Button variant="outlined" startIcon={<AccountTreeIcon />} component={RouterLink} to={`/graph/certificate/${cert.id}`}>
               Ver dependencias
             </Button>
-            {canWrite && (
+            {canWrite && canModifyAsset(isAdmin, myTeam?.id, cert.teamId) && (
               <Button variant="contained" startIcon={<EditIcon />} onClick={() => setEditOpen(true)}>
                 Editar
               </Button>

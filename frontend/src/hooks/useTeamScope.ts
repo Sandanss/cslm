@@ -54,3 +54,14 @@ export function useTeamScope(): TeamScope {
 
   return { teamId, myTeam, showAll, setShowAll, canToggle, ready };
 }
+
+// Mirrors the backend's CertificateService/SecretService.assertCanModify(): ADMIN can edit
+// anything; anyone else can only edit an asset that belongs to their own team, or one with
+// no team assigned (nobody's, so no conflict). Used to hide/disable "Editar" for an asset a
+// non-admin couldn't actually save a change to - the backend still enforces this for real,
+// this is just to avoid an unhelpful dead click that ends in a 403.
+export function canModifyAsset(isAdmin: boolean, myTeamId: number | null | undefined, assetTeamId: number | null): boolean {
+  if (isAdmin) return true;
+  if (assetTeamId == null) return true;
+  return assetTeamId === myTeamId;
+}

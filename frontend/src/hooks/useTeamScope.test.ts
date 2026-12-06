@@ -1,6 +1,6 @@
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useTeamScope } from './useTeamScope';
+import { canModifyAsset, useTeamScope } from './useTeamScope';
 
 const getMyTeamMock = vi.hoisted(() => vi.fn());
 vi.mock('../api/endpoints', () => ({ getMyTeam: getMyTeamMock }));
@@ -56,5 +56,30 @@ describe('useTeamScope', () => {
     await waitFor(() => expect(result.current.ready).toBe(true));
     expect(result.current.teamId).toBeUndefined();
     expect(result.current.canToggle).toBe(false);
+  });
+});
+
+describe('canModifyAsset', () => {
+  it('always allows an admin, regardless of team', () => {
+    expect(canModifyAsset(true, 1, 2)).toBe(true);
+    expect(canModifyAsset(true, null, 2)).toBe(true);
+  });
+
+  it('allows anyone to modify an asset with no team assigned', () => {
+    expect(canModifyAsset(false, 1, null)).toBe(true);
+    expect(canModifyAsset(false, null, null)).toBe(true);
+  });
+
+  it('allows a non-admin to modify an asset belonging to their own team', () => {
+    expect(canModifyAsset(false, 7, 7)).toBe(true);
+  });
+
+  it('blocks a non-admin from modifying an asset belonging to another team', () => {
+    expect(canModifyAsset(false, 7, 9)).toBe(false);
+  });
+
+  it('blocks a non-admin with no team of their own from modifying a team-owned asset', () => {
+    expect(canModifyAsset(false, null, 9)).toBe(false);
+    expect(canModifyAsset(false, undefined, 9)).toBe(false);
   });
 });
