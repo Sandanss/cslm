@@ -43,7 +43,7 @@ public class SecretController {
     }
 
     @GetMapping(value = "/export", produces = "text/csv")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR')")
     public ResponseEntity<byte[]> export(
             @RequestParam(required = false) Long environmentId,
             @RequestParam(required = false) Boolean production,

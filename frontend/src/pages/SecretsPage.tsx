@@ -44,6 +44,7 @@ export default function SecretsPage() {
   const { hasRole } = useAuth();
   const canWrite = hasRole('ADMIN', 'OPERATOR');
   const canDelete = hasRole('ADMIN');
+  const canExport = hasRole('ADMIN', 'AUDITOR');
   const isAdmin = hasRole('ADMIN');
   const { teamId: scopeTeamId, myTeam, showAll, setShowAll, canToggle, ready: scopeReady } = useTeamScope();
 
@@ -121,7 +122,7 @@ export default function SecretsPage() {
               {showAll ? 'Ver solo mi equipo' : 'Ver todos los secretos'}
             </Button>
           )}
-          {canDelete && (
+          {canExport && (
             <Button variant="outlined" startIcon={<FileDownloadIcon />} onClick={handleExport}>
               Exportar CSV
             </Button>

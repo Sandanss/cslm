@@ -33,7 +33,7 @@ public class DashboardController {
     }
 
     @GetMapping(value = "/expiring/export", produces = "text/csv")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR')")
     public ResponseEntity<byte[]> exportExpiring(@RequestParam(required = false) Integer withinDays,
                                                   @RequestParam(required = false) Long teamId) {
         List<ExpiringAssetResponse> expiring = dashboardService.expiring(withinDays, teamId);

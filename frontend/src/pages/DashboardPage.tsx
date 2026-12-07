@@ -43,7 +43,7 @@ function SummaryCard({ label, value, color }: { label: string; value: number | s
 
 export default function DashboardPage() {
   const { hasRole } = useAuth();
-  const canExport = hasRole('ADMIN');
+  const canExport = hasRole('ADMIN', 'AUDITOR');
   const { teamId: scopeTeamId, myTeam, showAll, setShowAll, canToggle, ready: scopeReady } = useTeamScope();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [expiring, setExpiring] = useState<ExpiringAsset[]>([]);

@@ -120,9 +120,11 @@ function TeamsTab({ isAdmin }: { isAdmin: boolean }) {
 
   function load() {
     listTeams().then(setRows);
-    if (isAdmin) listUsers().then(setUsers);
+    // Also readable by AUDITOR (read-only access to everything) - the backend already
+    // enforces this at GET /api/admin/users, this call just isn't gated on isAdmin anymore.
+    listUsers().then(setUsers);
   }
-  useEffect(load, [isAdmin]);
+  useEffect(load, []);
 
   function membersOf(team: Team) {
     return users.filter((u) => u.team?.id === team.id);
@@ -172,13 +174,9 @@ function TeamsTab({ isAdmin }: { isAdmin: boolean }) {
               <TableCell>{t.description || '-'}</TableCell>
               <TableCell>{t.active ? 'Sí' : 'No'}</TableCell>
               <TableCell>
-                {isAdmin ? (
-                  <Button size="small" onClick={() => setMembersTeam(t)}>
-                    {membersOf(t).length} {membersOf(t).length === 1 ? 'miembro' : 'miembros'}
-                  </Button>
-                ) : (
-                  '-'
-                )}
+                <Button size="small" onClick={() => setMembersTeam(t)}>
+                  {membersOf(t).length} {membersOf(t).length === 1 ? 'miembro' : 'miembros'}
+                </Button>
               </TableCell>
               {isAdmin && (
                 <TableCell align="right">
@@ -742,7 +740,7 @@ function UsersTab({ isAdmin }: { isAdmin: boolean }) {
             onChange={(e) => setForm((f: any) => ({ ...f, roles: e.target.value ? [e.target.value] : [] }))}
           >
             {editing && <MenuItem value="">(sin rol — cuenta suspendida)</MenuItem>}
-            {['ADMIN', 'OPERATOR', 'VIEWER'].map((r) => (
+            {['ADMIN', 'OPERATOR', 'VIEWER', 'AUDITOR'].map((r) => (
               <MenuItem key={r} value={r}>
                 {r}
               </MenuItem>

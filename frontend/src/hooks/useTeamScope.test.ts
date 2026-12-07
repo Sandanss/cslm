@@ -26,6 +26,17 @@ describe('useTeamScope', () => {
     expect(getMyTeamMock).not.toHaveBeenCalled();
   });
 
+  it('never scopes an AUDITOR either, and never calls getMyTeam for one - ready immediately', async () => {
+    useAuthMock.mockReturnValue({ hasRole: (...roles: string[]) => roles.includes('AUDITOR') });
+
+    const { result } = renderHook(() => useTeamScope());
+
+    expect(result.current.teamId).toBeUndefined();
+    expect(result.current.canToggle).toBe(false);
+    expect(result.current.ready).toBe(true);
+    expect(getMyTeamMock).not.toHaveBeenCalled();
+  });
+
   it('is not ready until the non-admin\'s own team resolves, then defaults to that team', async () => {
     useAuthMock.mockReturnValue({ hasRole: () => false });
     getMyTeamMock.mockResolvedValue(MY_TEAM);

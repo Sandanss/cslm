@@ -11,7 +11,8 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/audit-log")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('ADMIN')")
+// Read-only, so AUDITOR gets it too - it's exactly what that role exists for.
+@PreAuthorize("hasAnyRole('ADMIN','AUDITOR')")
 public class AuditLogController {
 
     private final AuditLogService auditLogService;

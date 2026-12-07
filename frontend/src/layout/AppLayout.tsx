@@ -24,6 +24,7 @@ import AppsIcon from '@mui/icons-material/Apps';
 import LayersIcon from '@mui/icons-material/Layers';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import SettingsIcon from '@mui/icons-material/Settings';
+import HistoryIcon from '@mui/icons-material/History';
 import { useAuth } from '../contexts/AuthContext';
 import logo from '../assets/logo.png'
 
@@ -37,10 +38,14 @@ const navItems = [
   { label: 'Ambientes', path: '/environments', icon: <LayersIcon /> },
   { label: 'Notificaciones', path: '/notifications', icon: <NotificationsIcon /> },
   { label: 'Administración', path: '/administration', icon: <SettingsIcon /> },
+  { label: 'Auditoría', path: '/audit-log', icon: <HistoryIcon /> },
 ];
 
 // VIEWER loses these from the sidebar entirely (Ambientes, Notificaciones, Administración).
 const VIEWER_HIDDEN_PATHS = ['/environments', '/notifications', '/administration'];
+
+// Auditoría is only for ADMIN and AUDITOR (read-only access to everything, including this).
+const AUDIT_LOG_PATH = '/audit-log';
 
 export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -49,9 +54,12 @@ export default function AppLayout() {
   const navigate = useNavigate();
 
   const isViewerOnly = hasRole('VIEWER') && !hasRole('ADMIN') && !hasRole('OPERATOR');
-  const visibleNavItems = isViewerOnly
-    ? navItems.filter((item) => !VIEWER_HIDDEN_PATHS.includes(item.path))
-    : navItems;
+  const canSeeAuditLog = hasRole('ADMIN', 'AUDITOR');
+  const visibleNavItems = navItems.filter((item) => {
+    if (isViewerOnly && VIEWER_HIDDEN_PATHS.includes(item.path)) return false;
+    if (item.path === AUDIT_LOG_PATH && !canSeeAuditLog) return false;
+    return true;
+  });
 
   const drawer = (
     <div>

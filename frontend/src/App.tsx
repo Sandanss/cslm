@@ -14,6 +14,7 @@ import ApplicationDetailPage from './pages/ApplicationDetailPage';
 import EnvironmentsPage from './pages/EnvironmentsPage';
 import NotificationsPage from './pages/NotificationsPage';
 import AdministrationPage from './pages/AdministrationPage';
+import AuditLogPage from './pages/AuditLogPage';
 import GraphPage from './pages/GraphPage';
 
 function ProtectedLayout() {
@@ -43,6 +44,7 @@ export default function App() {
         <Route path="environments" element={<EnvironmentsPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="administration" element={<AdministrationPage />} />
+        <Route path="audit-log" element={<AuditLogPage />} />
         <Route path="graph/certificate/:id" element={<GraphPage kind="certificate" />} />
         <Route path="graph/secret/:id" element={<GraphPage kind="secret" />} />
         <Route path="graph/application/:id" element={<GraphPage kind="application" />} />
