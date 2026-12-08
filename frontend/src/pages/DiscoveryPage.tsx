@@ -272,6 +272,8 @@ export default function DiscoveryPage() {
 
   const [tab, setTab] = useState(0);
   const [message, setMessage] = useState<{ severity: 'success' | 'error' | 'info'; text: string } | null>(null);
+  // Run launched from this screen: its "Escaneando…" notice is replaced by the result once it ends.
+  const [watchedRunId, setWatchedRunId] = useState<number | null>(null);
   const [catalogs, setCatalogs] = useState<Catalogs>({ environments: [], teams: [], applications: [], locationTypes: [] });
 
   // targets
@@ -333,9 +335,26 @@ export default function DiscoveryPage() {
     return () => { window.clearInterval(timer); loadFindings(); };
   }, [running, loadRuns, loadTargets, loadFindings]);
 
+  useEffect(() => {
+    if (watchedRunId === null) return;
+    const run = runs.find((r) => r.id === watchedRunId);
+    if (!run || run.status === 'EN_CURSO') return;
+    setWatchedRunId(null);
+    if (run.status === 'FALLIDO') {
+      setMessage({ severity: 'error', text: `El escaneo de "${run.targetName}" falló${run.errorSummary ? `: ${run.errorSummary}` : '.'}` });
+    } else {
+      setMessage({
+        severity: run.errorsCount > 0 ? 'info' : 'success',
+        text: `Escaneo de "${run.targetName}" terminado: ${run.foundRegistered} registrados, ${run.foundPending} pendientes, `
+          + `${run.foundKnown} ya en inventario, ${run.errorsCount} errores.`,
+      });
+    }
+  }, [runs, watchedRunId]);
+
   const scan = async (target: ScanTarget) => {
     try {
-      await startScan(target.id);
+      const run = await startScan(target.id);
+      setWatchedRunId(run.id);
       setMessage({ severity: 'info', text: `Escaneando "${target.name}"…` });
       setTab(1);
       loadRuns();
