@@ -122,6 +122,27 @@ describe('apiClient response interceptor', () => {
     expect(window.location.href).toBe('');
   });
 
+  it('keeps the session on a 403 (role not allowed), which is not an expired login', async () => {
+    Object.defineProperty(window, 'location', {
+      value: { ...originalLocation, pathname: '/dashboard', href: '' },
+      writable: true,
+      configurable: true,
+    });
+    apiClient.defaults.adapter = async (config) => {
+      const error = Object.assign(new Error('Forbidden'), {
+        isAxiosError: true,
+        config,
+        response: { status: 403, data: {}, headers: {}, config, statusText: 'Forbidden' },
+      });
+      throw error;
+    };
+
+    await expect(apiClient.get('/admin/users')).rejects.toBeTruthy();
+
+    expect(localStorage.getItem('cslm_token')).toBe('abc123');
+    expect(window.location.href).toBe('');
+  });
+
   it('leaves stored auth untouched on a non-401 error', async () => {
     apiClient.defaults.adapter = async (config) => {
       const error = Object.assign(new Error('Server error'), {
