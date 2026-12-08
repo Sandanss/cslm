@@ -236,6 +236,56 @@ relación certificado↔aplicación↔ubicación (un certificado puede repetirse
 aplicación en la que está cargado), y una hoja de catálogos para las listas desplegables. Hoy es
 solo el formato de entrada — todavía no existe el endpoint de importación que la consuma.
 
+## Descubrimiento de certificados por red (PoC)
+
+En una organización grande no es rentable cargar los certificados uno por uno. El módulo
+**Descubrimiento** escanea redes (hosts, IPs o rangos IPv4 CIDR + puertos), lee el certificado TLS
+público que presenta cada servicio y lo registra solo en el inventario. Especificación completa:
+[`docs/PROMPT_descubrimiento_red.md`](docs/PROMPT_descubrimiento_red.md).
+
+**Cómo funciona**
+
+1. Un ADMIN crea un **objetivo** (Descubrimiento → Objetivos): hosts, puertos y la clasificación que
+   heredará todo lo que se encuentre ahí (ambiente, equipo, aplicación, tipo de ubicación), y un modo:
+   - `AUTOMATICO`: los certificados nuevos entran directo al inventario (requiere ambiente).
+   - `REVISION`: los certificados nuevos quedan `PENDIENTE` en la bandeja.
+2. **Escanear ahora** corre en segundo plano: handshake TLS (con SNI) contra cada host:puerto, en
+   paralelo y con tiempos de espera. Solo se lee el certificado; no se envían datos ni credenciales.
+3. Cada certificado encontrado (agrupado por huella SHA-256: el mismo certificado en varios
+   servidores cuenta una vez) queda:
+   - `CONOCIDO` si ya está en el inventario (mismo `serial_number` + `issuer`): **nunca se duplica**;
+   - `REGISTRADO` si el objetivo está en modo automático (se crea vía `CertificateService`, con su
+     PEM, vínculo a la aplicación y auditoría);
+   - `PENDIENTE` en otro caso → **Bandeja**: se seleccionan varios y se aprueban (o ignoran) de una vez.
+     Un certificado `IGNORADO` no vuelve a la bandeja en escaneos siguientes.
+4. Todo queda en Auditoría (objetivos, ejecuciones, certificados creados, aprobaciones).
+
+**Permisos**: ver es para cualquier rol; crear objetivos y escanear, solo ADMIN; aprobar/ignorar,
+ADMIN u OPERATOR. API: `/api/discovery/*` (documentada en Swagger).
+
+**Límites de seguridad** (variables de entorno, valores por defecto conservadores):
+
+| Variable | Default | Qué limita |
+|---|---|---|
+| `DISCOVERY_MAX_HOSTS_PER_TARGET` | 256 | hosts por objetivo (un /24); rangos mayores se rechazan |
+| `DISCOVERY_MAX_ENDPOINTS_PER_RUN` | 2048 | combinaciones host:puerto por escaneo |
+| `DISCOVERY_MAX_PORTS_PER_TARGET` | 20 | puertos por objetivo |
+| `DISCOVERY_CONNECT_TIMEOUT_MS` / `DISCOVERY_READ_TIMEOUT_MS` | 3000 / 5000 | espera por endpoint |
+| `DISCOVERY_THREADS` | 16 | handshakes en paralelo |
+| `DISCOVERY_SCHEDULE_ENABLED` / `DISCOVERY_CRON` | false / `0 0 2 * * *` | re-escaneo nocturno de objetivos activos |
+
+> ⚠️ Escanee solo redes propias o con autorización expresa. Escanear redes ajenas puede ser ilegal
+> o interpretarse como un ataque. El escáner ve lo que ve el servidor donde corre el backend.
+
+**Probarlo en local**: Descubrimiento → Nuevo objetivo → hosts `example.com` (o un servidor propio),
+puerto `443`, ambiente "Desarrollo", modo Automático → *Escanear ahora* → el certificado aparece en
+Certificados sin haberlo cargado a mano. Un segundo escaneo lo marca "Ya en inventario" sin duplicarlo.
+`NetworkDiscoveryIntegrationTest` cubre el flujo con servidores TLS locales (automático, bandeja +
+aprobación masiva, ignorados, errores de conexión, límites y permisos).
+
+Fuera del alcance de la PoC: STARTTLS, Certificate Transparency/AWS ACM/Azure Key Vault/Kubernetes,
+agentes por red y alertas por cambio de certificado en un mismo host:puerto.
+
 ## Estructura del proyecto
 
 ```

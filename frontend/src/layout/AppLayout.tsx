@@ -25,6 +25,7 @@ import LayersIcon from '@mui/icons-material/Layers';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import SettingsIcon from '@mui/icons-material/Settings';
 import HistoryIcon from '@mui/icons-material/History';
+import RadarIcon from '@mui/icons-material/Radar';
 import { useAuth } from '../contexts/AuthContext';
 import logo from '../assets/logo.png'
 
@@ -33,6 +34,7 @@ const drawerWidth = 240;
 const navItems = [
   { label: 'Panel', path: '/', icon: <DashboardIcon /> },
   { label: 'Certificados', path: '/certificates', icon: <VerifiedUserIcon /> },
+  { label: 'Descubrimiento', path: '/discovery', icon: <RadarIcon /> },
   { label: 'Secretos', path: '/secrets', icon: <KeyIcon /> },
   { label: 'Aplicaciones', path: '/applications', icon: <AppsIcon /> },
   { label: 'Ambientes', path: '/environments', icon: <LayersIcon /> },

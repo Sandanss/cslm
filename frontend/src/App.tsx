@@ -16,6 +16,7 @@ import NotificationsPage from './pages/NotificationsPage';
 import AdministrationPage from './pages/AdministrationPage';
 import AuditLogPage from './pages/AuditLogPage';
 import GraphPage from './pages/GraphPage';
+import DiscoveryPage from './pages/DiscoveryPage';
 
 function ProtectedLayout() {
   const { isAuthenticated, isPendingApproval } = useAuth();
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="administration" element={<AdministrationPage />} />
         <Route path="audit-log" element={<AuditLogPage />} />
+        <Route path="discovery" element={<DiscoveryPage />} />
         <Route path="graph/certificate/:id" element={<GraphPage kind="certificate" />} />
         <Route path="graph/secret/:id" element={<GraphPage kind="secret" />} />
         <Route path="graph/application/:id" element={<GraphPage kind="application" />} />

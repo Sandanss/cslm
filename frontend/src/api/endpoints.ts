@@ -5,8 +5,13 @@ import type {
   AuditLogEntry,
   Application,
   AssetType,
+  BulkDecisionResult,
   BulkImportResult,
   Certificate,
+  DiscoveredCertificate,
+  DiscoveryStatus,
+  ScanRun,
+  ScanTarget,
   CertificateParseResult,
   DashboardSummary,
   Environment,
@@ -233,6 +238,33 @@ export const createUser = (payload: Record<string, unknown>) => apiClient.post<U
 export const updateUser = (id: number, payload: Record<string, unknown>) =>
   apiClient.put<User>(`/admin/users/${id}`, payload).then((r) => r.data);
 export const deleteUser = (id: number) => apiClient.delete(`/admin/users/${id}`);
+
+// ---- Network discovery (PoC) ----
+export const listScanTargets = () => apiClient.get<ScanTarget[]>('/discovery/targets').then((r) => r.data);
+export const createScanTarget = (payload: Record<string, unknown>) =>
+  apiClient.post<ScanTarget>('/discovery/targets', payload).then((r) => r.data);
+export const updateScanTarget = (id: number, payload: Record<string, unknown>) =>
+  apiClient.put<ScanTarget>(`/discovery/targets/${id}`, payload).then((r) => r.data);
+export const deleteScanTarget = (id: number) => apiClient.delete(`/discovery/targets/${id}`);
+export const startScan = (id: number) => apiClient.post<ScanRun>(`/discovery/targets/${id}/scan`).then((r) => r.data);
+export const listScanRuns = (params: { targetId?: number; page?: number; size?: number }) =>
+  apiClient.get<Page<ScanRun>>('/discovery/runs', { params }).then((r) => r.data);
+export const listDiscoveredCertificates = (params: {
+  status?: DiscoveryStatus;
+  targetId?: number;
+  q?: string;
+  page?: number;
+  size?: number;
+}) => apiClient.get<Page<DiscoveredCertificate>>('/discovery/findings', { params }).then((r) => r.data);
+export const approveDiscovered = (payload: {
+  ids: number[];
+  environmentId: number;
+  teamId?: number | null;
+  applicationId?: number | null;
+  locationTypeId?: number | null;
+}) => apiClient.post<BulkDecisionResult>('/discovery/findings/approve', payload).then((r) => r.data);
+export const ignoreDiscovered = (ids: number[], reason?: string) =>
+  apiClient.post<BulkDecisionResult>('/discovery/findings/ignore', { ids, reason }).then((r) => r.data);
 
 // ---- System settings ----
 export const listSystemSettings = () => apiClient.get<SystemSetting[]>('/admin/settings').then((r) => r.data);

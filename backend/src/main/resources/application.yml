@@ -64,6 +64,17 @@ cslm:
   frontend:
     # A donde redirigir luego del login con Google (debe ser el origen donde corre el SPA).
     base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+  # Descubrimiento de certificados por red (PoC) - ver docs/PROMPT_descubrimiento_red.md.
+  # Limites conservadores por defecto: escanee solo redes propias o con autorizacion.
+  discovery:
+    max-hosts-per-target: ${DISCOVERY_MAX_HOSTS_PER_TARGET:256}
+    max-endpoints-per-run: ${DISCOVERY_MAX_ENDPOINTS_PER_RUN:2048}
+    max-ports-per-target: ${DISCOVERY_MAX_PORTS_PER_TARGET:20}
+    connect-timeout-ms: ${DISCOVERY_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-ms: ${DISCOVERY_READ_TIMEOUT_MS:5000}
+    threads: ${DISCOVERY_THREADS:16}
+    schedule-enabled: ${DISCOVERY_SCHEDULE_ENABLED:false}
+    cron: ${DISCOVERY_CRON:0 0 2 * * *}
 
 springdoc:
   swagger-ui:

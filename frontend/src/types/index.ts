@@ -304,3 +304,82 @@ export interface SystemSetting {
   value: string;
   description: string | null;
 }
+
+// ---- Network discovery (PoC) ----
+export type ScanMode = 'AUTOMATICO' | 'REVISION';
+export type ScanRunStatus = 'EN_CURSO' | 'COMPLETADO' | 'FALLIDO';
+export type DiscoveryStatus = 'PENDIENTE' | 'REGISTRADO' | 'CONOCIDO' | 'IGNORADO';
+
+export interface ScanRun {
+  id: number;
+  targetId: number;
+  targetName: string;
+  status: ScanRunStatus;
+  triggeredBy: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+  endpointsTotal: number;
+  endpointsScanned: number;
+  endpointsTls: number;
+  foundRegistered: number;
+  foundPending: number;
+  foundKnown: number;
+  foundIgnored: number;
+  errorsCount: number;
+  errorSummary: string | null;
+}
+
+export interface ScanTarget {
+  id: number;
+  name: string;
+  hosts: string;
+  ports: string;
+  mode: ScanMode;
+  environmentId: number | null;
+  environmentName: string | null;
+  teamId: number | null;
+  teamName: string | null;
+  applicationId: number | null;
+  applicationName: string | null;
+  locationTypeId: number | null;
+  locationTypeName: string | null;
+  enabled: boolean;
+  endpointCount: number;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  lastRun: ScanRun | null;
+}
+
+export interface DiscoveredCertificate {
+  id: number;
+  targetId: number;
+  targetName: string;
+  status: DiscoveryStatus;
+  commonName: string | null;
+  subject: string | null;
+  issuer: string | null;
+  serialNumber: string | null;
+  subjectAltNames: string | null;
+  notBefore: string | null;
+  notAfter: string;
+  daysRemaining: number;
+  semaphoreStatus: SemaphoreStatus;
+  algorithm: string | null;
+  keySize: number | null;
+  endpoints: string[];
+  certificateId: number | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  ignoreReason: string | null;
+}
+
+export interface BulkDecisionResult {
+  processed: number;
+  registered: number;
+  known: number;
+  ignored: number;
+  errors: string[];
+}
